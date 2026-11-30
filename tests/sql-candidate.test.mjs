@@ -23,3 +23,26 @@ test('learning pgTAP uses intact dollar quotes and matches its plan',()=>{
  const plan=Number(sql.match(/^select plan\((\d+)\);$/m)?.[1]);
  assert.equal((sql.match(/^select (?:ok|is|lives_ok|throws_ok)\(/gm)||[]).length,plan);
 });
+
+test('editorial gate is wired into all learning entry points and audit tables are protected',()=>{
+ const sql=read('supabase/drafts/studio_gateway.sql');
+ function body(name){
+  const start=sql.indexOf('create function private.'+name+'(');
+  assert.ok(start>=0,name);
+  const end=sql.indexOf('\n$$;',start);
+  assert.ok(end>start,name);
+  return sql.slice(start,end);
+ }
+ for(const [name,needle] of [
+  ['learning_validate_mission','private.learning_require_available(new.exercise_ids)'],
+  ['learning_start','private.learning_require_available(m.exercise_ids)'],
+  ['learning_prepare','private.learning_require_available(m.exercise_ids)'],
+  ['learning_state','private.learning_require_available(m.exercise_ids)'],
+  ['learning_list','private.learning_exercises_available(m.exercise_ids)'],
+  ['learning_commit','prep:=private.learning_prepare(']
+ ])assert.ok(body(name).includes(needle),name);
+ assert.ok(sql.includes("'exercise_versions','exercise_answer_keys','exercise_reviews','exercise_retirements','mission_versions'"));
+ assert.ok(body('learning_require_available').includes('for share'));
+ assert.ok(body('learning_exercises_available').includes("r.decision='approve'"));
+ assert.ok(body('learning_exercises_available').includes('private.exercise_retirements'));
+});

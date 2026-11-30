@@ -286,6 +286,7 @@ begin
  if (select count(distinct x) from unnest(new.exercise_ids) x)<>cardinality(new.exercise_ids)
  or (select count(*) from private.exercise_versions e join private.exercise_answer_keys k on k.exercise_id=e.id where e.id=any(new.exercise_ids))<>cardinality(new.exercise_ids)
  then raise exception 'invalid mission steps' using errcode='23514'; end if;
+ perform private.learning_require_available(new.exercise_ids);
  return new;
 end
 $$;
@@ -332,7 +333,7 @@ create table private.mission_rewards (
 do $acl$
 declare t text;
 begin
- foreach t in array array['exercise_versions','exercise_answer_keys','mission_versions','mission_sessions','exercise_attempts','assessment_evidence','mission_rewards']
+ foreach t in array array['exercise_versions','exercise_answer_keys','exercise_reviews','exercise_retirements','mission_versions','mission_sessions','exercise_attempts','assessment_evidence','mission_rewards']
  loop
   execute format('alter table private.%I enable row level security',t);
   execute format('revoke all on private.%I from public,anon,authenticated,service_role',t);
@@ -372,10 +373,7 @@ declare m private.mission_versions%rowtype; sid uuid;
 begin
  perform private.learning_assert_actor(p_actor,p_auth_session);
  select * into strict m from private.mission_versions where id=p_mission;
- perform 1 from public.content_active_publications a where a.revision_id in
- (select e.publication_id from private.exercise_versions e where e.id=any(m.exercise_ids)) order by a.revision_id for share;
- if exists(select 1 from private.exercise_versions e where e.id=any(m.exercise_ids) and not exists(select 1 from public.content_active_publications a where a.revision_id=e.publication_id))
- then raise exception 'mission unavailable' using errcode='55000'; end if;
+ perform private.learning_require_available(m.exercise_ids);
  insert into private.mission_sessions(user_id,mission_id) values(p_actor,p_mission) on conflict(user_id,mission_id) do nothing;
  select id into strict sid from private.mission_sessions where user_id=p_actor and mission_id=p_mission;
  return sid;
@@ -398,8 +396,7 @@ begin
  if s.revision<>p_expected or s.completed_at is not null then raise exception 'stale progress' using errcode='55000'; end if;
  select * into strict m from private.mission_versions where id=s.mission_id;
  select * into strict e from private.exercise_versions where id=m.exercise_ids[s.step_index+1];
- perform 1 from public.content_active_publications where revision_id=e.publication_id for share;
- if not found then raise exception 'content unavailable' using errcode='55000'; end if;
+ perform private.learning_require_available(m.exercise_ids);
  select answer_key into strict k from private.exercise_answer_keys where exercise_id=e.id;
  return jsonb_build_object('kind','score','exerciseId',e.id,'exercise',e.envelope,'answerKey',k);
 end
@@ -449,8 +446,7 @@ begin
  (select m.id,m.title,m.version,cardinality(m.exercise_ids) as "stepCount",
  s.id as "sessionId",coalesce(s.step_index,0) as "stepIndex",s.completed_at is not null as completed
  from private.mission_versions m left join private.mission_sessions s on s.mission_id=m.id and s.user_id=p_actor
- where not exists(select 1 from private.exercise_versions e where e.id=any(m.exercise_ids)
- and not exists(select 1 from public.content_active_publications a where a.revision_id=e.publication_id))
+ where private.learning_exercises_available(m.exercise_ids)
  order by m.code,m.version desc limit 100) q),'[]'::jsonb);
 end
 $$;
@@ -462,10 +458,7 @@ begin
  select * into s from private.mission_sessions where id=p_session and user_id=p_actor for share;
  if not found then raise exception 'session ownership required' using errcode='42501'; end if;
  select * into strict m from private.mission_versions where id=s.mission_id;
- perform 1 from public.content_active_publications ap where ap.revision_id in
- (select x.publication_id from private.exercise_versions x where x.id=any(m.exercise_ids)) order by ap.revision_id for share;
- if exists(select 1 from private.exercise_versions x where x.id=any(m.exercise_ids) and not exists(select 1 from public.content_active_publications p where p.revision_id=x.publication_id))
- then raise exception 'mission unavailable' using errcode='55000'; end if;
+ perform private.learning_require_available(m.exercise_ids);
  select * into a from private.exercise_attempts where session_id=s.id and resulting_revision=s.revision;
  if s.completed_at is null then
   select * into strict e from private.exercise_versions where id=m.exercise_ids[s.step_index+1];
