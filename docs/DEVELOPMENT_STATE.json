@@ -18,10 +18,22 @@
       "sha": "2dcea89f50b7bcd7a085e52ffbfa7c7430f4a973",
       "ciRunId": 46440153316,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.reading-comprehension",
+      "sha": "1983f9ce383ebc37c7ac701f084207bd4a1d1d12",
+      "ciRunId": 46441707307,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.controller-v2-v3-isolated",
+      "sha": "2cde547c96cf21345f765d5edd5d2554d2978d5e",
+      "ciRunId": 46442044593,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "01B.reading-comprehension",
+    "id": "01B.controller-integration",
     "status": "candidate",
     "fixes": 0
   },
