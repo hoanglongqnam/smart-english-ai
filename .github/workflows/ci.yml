@@ -1,0 +1,102 @@
+name: Smart English CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smart-english-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests/*.test.mjs
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install reviewed candidate dependencies
+        run: |
+          node -v
+          npm ci
+      - name: Export reproducible lockfile for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-lockfile
+          path: package-lock.json
+          retention-days: 7
+          if-no-files-found: error
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: App HTTP smoke (Auth disabled)
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3000 > /tmp/smart-english.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'Foundation'
+          curl -fsS http://127.0.0.1:3000/login | grep -q 'chưa được mở'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/today)" = 307
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          npm ci
+          npx --no-install supabase --version
+          test -s supabase/config.jsonc
+          npx --no-install supabase config validate
+          test -s supabase/migrations/20261130095153_foundation_identity.sql
+      - name: Start isolated local stack
+        run: |
+          npx --no-install supabase start --help
+          npx --no-install supabase start > /tmp/supabase-start.log 2>&1 || { tail -n 60 /tmp/supabase-start.log; exit 1; }
+      - name: Fresh replay and pgTAP
+        run: |
+          npx --no-install supabase db reset --help
+          npx --no-install supabase db reset
+          npx --no-install supabase test db --help
+          npx --no-install supabase test db
+      - name: Auth and REST boundary
+        run: node scripts/auth-smoke.mjs
+      - name: Stop local stack
+        if: always()
+        run: npx --no-install supabase stop --help && npx --no-install supabase stop
+  release-gate:
+    needs: [contracts,app,database]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Require all checks and committed reproducible files
+        env:
+          CONTRACTS: ${{ needs.contracts.result }}
+          APP: ${{ needs.app.result }}
+          DATABASE: ${{ needs.database.result }}
+        run: |
+          test "$CONTRACTS" = success
+          test "$APP" = success
+          test "$DATABASE" = success
+          git ls-files --error-unmatch package-lock.json supabase/config.jsonc
+          git ls-files 'supabase/migrations/*.sql' | grep -q .
+          echo 'Foundation gate only; hosted migration requires separate approval.'
