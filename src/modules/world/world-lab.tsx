@@ -1,27 +1,48 @@
 'use client';
-import {useState} from 'react';
+import dynamic from 'next/dynamic';
+import {Component,useCallback,useEffect,useState,type ReactNode} from 'react';
 import {HOI_AN_LAB,validateWorld,moveWorld,chooseWorldMode} from './world-contract.mjs';
+
 const world=validateWorld(HOI_AN_LAB);
+const WorldScene=dynamic(()=>import('./world-scene'),{ssr:false,loading:()=> <p role="status">Đang tải không gian 3D…</p>});
+
+class RendererBoundary extends Component<{children:ReactNode;onFailure:()=>void},{failed:boolean}>{
+ state={failed:false};
+ static getDerivedStateFromError(){return {failed:true};}
+ componentDidCatch(){this.props.onFailure();}
+ render(){return this.state.failed?null:this.props.children;}
+}
+
 export default function WorldLab(){
  const [location,setLocation]=useState(world.startId);
- const [probe,setProbe]=useState('Chưa kiểm tra khả năng WebGL.');
+ const [mode,setMode]=useState<'2d'|'3d'>('2d');
+ const [notice,setNotice]=useState('Đang dùng chế độ 2D.');
+ const [attempt,setAttempt]=useState(0);
  const current=world.locations.find(l=>l.id===location)!;
- function checkWebGL(){
-  const canvas=document.createElement('canvas');
+ const fallback=useCallback(()=>{setMode('2d');setNotice('Không gian 3D bị gián đoạn. Đã chuyển về 2D; bạn có thể thử lại.');},[]);
+ useEffect(()=>{
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const changed=()=>{if(media.matches){setMode('2d');setNotice('Đã chuyển về 2D theo tùy chọn giảm chuyển động.');}};
+  media.addEventListener('change',changed);return ()=>media.removeEventListener('change',changed);
+ },[]);
+ function enable3D(){
   try{
+   const canvas=document.createElement('canvas');
    const gl=canvas.getContext('webgl2');
-   const mode=chooseWorldMode({preferred:'3d',webglAvailable:!!gl,reducedMotion:window.matchMedia('(prefers-reduced-motion: reduce)').matches});
-   setProbe(mode==='3d'?'WebGL2 khả dụng. Renderer Three.js chưa được tích hợp.':'Tiếp tục dùng chế độ 2D.');
+   const next=chooseWorldMode({preferred:'3d',webglAvailable:!!gl,reducedMotion:window.matchMedia('(prefers-reduced-motion: reduce)').matches});
    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  }catch{setProbe('Không thể khởi tạo WebGL2. Tiếp tục dùng chế độ 2D.');}
+   if(next==='3d'){setAttempt(value=>value+1);setNotice('Đang dùng chế độ 3D.');setMode('3d');}
+   else{setMode('2d');setNotice('3D không khả dụng hoặc đang bật giảm chuyển động. Tiếp tục dùng 2D.');}
+  }catch{setMode('2d');setNotice('Không thể khởi tạo WebGL2. Tiếp tục dùng 2D.');}
  }
  return <section className="tile" aria-label="Bản thử nghiệm điều hướng">
-  <h2>Khám phá ở chế độ 2D</h2>
+  <h2>Khám phá ở chế độ {mode.toUpperCase()}</h2>
   <p>Không gian minh họa tổng hợp, không phải bản đồ địa lý chính xác. Chưa kết nối nhiệm vụ hay kết quả học tập.</p>
   <p role="status" aria-live="polite">Vị trí hiện tại: <strong>{current.label}</strong></p>
   <ul>{current.neighbors.map(id=>{const next=world.locations.find(l=>l.id===id)!;return <li key={id}><button type="button" onClick={()=>setLocation(moveWorld(world,location,id))}>{next.label}</button></li>})}</ul>
   <button type="button" onClick={()=>setLocation(world.startId)}>Về điểm bắt đầu</button>
-  <p><button type="button" onClick={checkWebGL}>Kiểm tra WebGL2</button></p>
-  <p role="status">{probe}</p>
- </section>
+  {mode==='2d'?<button type="button" onClick={enable3D}>Thử chế độ 3D</button>:<button type="button" onClick={()=>{setMode('2d');setNotice('Đang dùng chế độ 2D.');}}>Dùng chế độ 2D</button>}
+  <p role="status">{notice}</p>
+  {mode==='3d'&&<RendererBoundary key={attempt} onFailure={fallback}><WorldScene locations={world.locations} currentId={location} onLost={fallback}/></RendererBoundary>}
+ </section>;
 }

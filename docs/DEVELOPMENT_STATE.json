@@ -78,18 +78,20 @@
       "sha": "eb411e736f7024fc51bf254e8427fec2162c096a",
       "ciRunId": 46462097959,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "06A.world-foundation-contract",
+      "sha": "e65cd771bf69797c90f5995538f5ecc6543ce678",
+      "ciRunId": 46467177963,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "06A.world-foundation-contract",
+    "id": "06A.three-provider",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "06A.three-provider",
-      "scope": "Audit and pin compatible Three.js/R3F and types with npm-generated lockfile; implement lazy actual WebGL renderer and loss/disposal handling; browser and 2D fallback tests, feature flag off by default."
-    },
     {
       "id": "06B.hoi-an-world",
       "scope": "Original licensed low-poly synthetic Hoi An-inspired scene with bounded asset manifest and byte budget; no map or geography accuracy claim."

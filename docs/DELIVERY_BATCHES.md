@@ -95,3 +95,6 @@ Exact IPS CI 46459470481 at d4f4c606744f797ac1e46729d24a266e5bc1861a PASS 4/4. T
 
 ## Batch 03 owner GO / 06A foundation candidate
 Exact Batch 02 review eb411e736f7024fc51bf254e8427fec2162c096a CI 46462097959 PASS 4/4. Owner approves Batch 03 lab only; human and release gates unchanged. Isolated ChatGPT candidate; PC2 is sole integration writer. Renderer-neutral scene graph, synthetic accessible 2D navigation, WebGL2 probe, default-disabled local route; six contract tests. Real Three/R3F dependency and renderer checkpoint next: npm registry DNS failed in sandbox, no lockfile fabricated. No database or deployed changes. See docs/phases/06-07-WORLD-STUDIOS.md.
+
+## 06A Three provider candidate
+Foundation PR #6 exact CI 46467177963 at e65cd771bf69797c90f5995538f5ecc6543ce678 PASS 4/4. Add exact Three 0.187.0, Fiber 9.8.2 and matching types via npm lockfile; opt-in lazy WebGL2 synthetic geometry, context-loss 2D fallback and user retry. Preserve accessible 2D navigation, reduced-motion fallback, no Vercel access, no data or asset fetches. Browser smoke runs in the existing database job; local smoke, 131 contracts, lint, typecheck, build and npm audit pass. Real 06B world, actual byte measurement, phone performance, mission equivalence and human gates remain outstanding; exact candidate CI required.

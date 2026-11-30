@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer} from 'node:net';
+import {setTimeout as delay} from 'node:timers/promises';
+import {chromium} from 'playwright-core';
+const port=3117,base=`http://127.0.0.1:${port}`;
+await new Promise((resolve,reject)=>{const s=createServer();s.once('error',reject);s.listen(port,'127.0.0.1',()=>s.close(resolve));});
+async function run(enabled){
+ const server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,ENABLE_WORLD_LAB:enabled?'1':'0',NEXT_TELEMETRY_DISABLED:'1'},stdio:'ignore',detached:true});
+ let browser;
+ try{
+  let ready=false;
+  for(let i=0;i<60;i++){if(server.exitCode!==null)throw Error('dev server exited');try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{}await delay(1000);}
+  assert.ok(ready,'dev server ready');
+  browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
+  const page=await browser.newPage();
+  const scripts=[];page.on('request',request=>{if(request.url().includes('/_next/static/chunks/')&&request.url().includes('.js'))scripts.push(request.url());});
+  const response=await page.goto(base+'/world-lab');
+  if(!enabled){assert.equal(response.status(),404);return;}
+  assert.equal(response.status(),200);
+  await page.getByRole('heading',{name:'Khám phá ở chế độ 2D'}).waitFor();
+  await page.getByRole('button',{name:'Lantern street / Phố đèn lồng'}).click();
+  await page.getByText('Lantern street / Phố đèn lồng',{exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Về điểm bắt đầu'}).click();
+  assert.match(await page.locator('[aria-live="polite"]').innerText(),/Town square/);
+  assert.equal(await page.locator('canvas').count(),0);
+  const before3d=scripts.length;
+  await page.getByRole('button',{name:'Thử chế độ 3D'}).click();
+  const canvas=page.locator('[data-world-renderer="3d"] canvas');
+  await canvas.waitFor({state:'visible',timeout:30000});
+  assert.ok(scripts.length>before3d,'3D selection loads additional JavaScript on demand');
+  const details=await canvas.evaluate(el=>{const gl=el.getContext('webgl2');return {version:gl?.getParameter(gl.VERSION),canLose:!!gl?.getExtension('WEBGL_lose_context')};});
+  assert.match(details.version,/WebGL 2/);assert.equal(details.canLose,true);
+  await page.getByRole('button',{name:'Lantern street / Phố đèn lồng'}).click();
+  await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.getByText(/3D bị gián đoạn/).waitFor();
+  assert.equal(await page.locator('canvas').count(),0);
+  assert.match(await page.locator('[aria-live="polite"]').innerText(),/Lantern street/);
+  await page.getByRole('button',{name:'Thử chế độ 3D'}).click();
+  await page.locator('[data-world-renderer="3d"] canvas').waitFor({state:'visible',timeout:30000});
+  await page.getByRole('button',{name:'Dùng chế độ 2D'}).click();
+  assert.equal(await page.locator('canvas').count(),0);
+  const reduced=await browser.newPage({reducedMotion:'reduce'});
+  await reduced.goto(base+'/world-lab');await reduced.getByRole('button',{name:'Thử chế độ 3D'}).click();
+  await reduced.getByText(/giảm chuyển động/).waitFor();assert.equal(await reduced.locator('canvas').count(),0);await reduced.close();
+  const noWebgl=await browser.newPage();
+  await noWebgl.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:original.call(this,type,...args);};});
+  await noWebgl.goto(base+'/world-lab');await noWebgl.getByRole('button',{name:'Thử chế độ 3D'}).click();
+  await noWebgl.getByText(/3D không khả dụng/).waitFor();assert.equal(await noWebgl.locator('canvas').count(),0);await noWebgl.close();
+  console.log('World lab: disabled route, real WebGL2, context loss/retry, 2D, unavailable and reduced motion PASS');
+ }finally{
+  await browser?.close();
+  if(server.pid)try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGTERM');}catch{}
+ }
+}
+await run(false);
+await run(true);
