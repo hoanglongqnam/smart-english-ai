@@ -5,7 +5,8 @@ import {mkdir,open,readFile,writeFile,unlink} from 'node:fs/promises';
 import {join,isAbsolute} from 'node:path';
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {inspect} from './controller.mjs';
+import {inspectSnapshot,validateState} from './controller.mjs';
+import {isDeepStrictEqual} from 'node:util';
 export const MAX_BODY=1024*1024;
 export function validSignature(body,signature,secret){
  if(typeof secret!=='string'||secret.length<32||!Buffer.isBuffer(body)||typeof signature!=='string'||!/^sha256=[a-f0-9]{64}$/.test(signature))return false;
@@ -62,8 +63,25 @@ function runAgent(executable,args,decision,workDir){
   child.stdin.end(JSON.stringify(decision)+'\n');
  });
 }
+// A successful subprocess or changed branch SHA is not evidence of progress.
+export function verifyTransition(before,after){
+ const a=validateState(before.state),b=validateState(after.state),d=before.decision;
+ if(!['FIX','ADVANCE'].includes(d?.action)||d.head!==before.head||!Number.isSafeInteger(d.ciRunId)||d.ciRunId<1||!Number.isSafeInteger(d.attempt)||d.attempt<1||d.step!==a.active.id||!/^[a-f0-9]{40}$/.test(after.head)||after.head===before.head||b.hold!==null)throw new Error('unverified candidate transition');
+ if(d.action==='FIX'){
+  if(a.active.fixes>=a.maxFixes||!isDeepStrictEqual(b.completed,a.completed)||!isDeepStrictEqual(b.queue,a.queue)||!isDeepStrictEqual(b.active,{...a.active,fixes:a.active.fixes+1}))throw new Error('invalid repair checkpoint');
+ }else{
+  const next=a.queue[0];
+  if(!next||next.manualGate||d.next!==next.id||d.gate!=='PASS_LAB'||!isDeepStrictEqual(b.queue,a.queue.slice(1))||!isDeepStrictEqual(b.active,{id:next.id,status:'candidate',fixes:0})||!isDeepStrictEqual(b.completed,[...a.completed,{id:a.active.id,sha:before.head,ciRunId:d.ciRunId,gate:'PASS_LAB'}]))throw new Error('invalid advancement checkpoint');
+ }
+ return after.head;
+}
 async function main(){
  const token=process.env.GH_TOKEN;
+ if(process.argv.includes('--once')){
+  const snapshot=await inspectSnapshot(token);
+  console.log(JSON.stringify({mode:'read-only',head:snapshot.head,decision:snapshot.decision},null,2));
+  return;
+ }
  const dir=process.env.AUTO_DEV_STATE_DIR;
  const executable=process.env.AUTO_DEV_AGENT_EXECUTABLE;
  const workDir=process.env.AUTO_DEV_AGENT_WORKDIR;
@@ -84,19 +102,19 @@ async function main(){
   busy=true;
   try{
    if(await exists(hold))return;
-   const d=await inspect(token);
+   const before=await inspectSnapshot(token),d=before.decision;
    const key=JSON.stringify(d);
    if(key!==last){console.log(JSON.stringify(d));last=key;}
    if(!enabled||!['ADVANCE','FIX'].includes(d.action))return;
    // Durable once-per-exact-run claim; a crash requires operator reconciliation.
    if(!await claim(dir,d))return;
    try{
-    const fresh=await inspect(token);
-    if(JSON.stringify(fresh)!==key)throw new Error('decision changed before dispatch');
+    const fresh=await inspectSnapshot(token);
+    if(!isDeepStrictEqual(fresh,before))throw new Error('decision or checkpoint changed before dispatch');
     await runAgent(executable,args,d,workDir);
-    const after=await inspect(token);
-    if(after.head===d.head||!after.head)throw new Error('agent did not demonstrate a new candidate head');
-    await writeFile(join(dir,decisionKey(d)+'.done'),after.head+'\n',{flag:'wx',mode:0o600});
+    const after=await inspectSnapshot(token);
+    const verified=verifyTransition(before,after);
+    await writeFile(join(dir,decisionKey(d)+'.done'),verified+'\n',{flag:'wx',mode:0o600});
    }catch(e){await writeFile(hold,String(e.message).slice(0,500)+'\n',{flag:'wx',mode:0o600}).catch(()=>{});console.error('HOLD: agent execution requires reconciliation');}
   }catch(e){console.error('Inspection failed; no dispatch:',e.message);}
   finally{busy=false;if(pending&&!stopping){pending=false;queueMicrotask(tick);}}

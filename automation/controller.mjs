@@ -47,7 +47,7 @@ async function api(path,token){
  if(!response.ok)throw new Error('GitHub HTTP '+response.status);
  return response.json();
 }
-export async function inspect(token,request=api){
+export async function inspectSnapshot(token,request=api){
  if(!token)throw new Error('GH_TOKEN required; read-only token sufficient.');
  const prefix='/repos/'+allowed;
  const pr=await request(prefix+'/pulls/6',token);
@@ -66,7 +66,8 @@ export async function inspect(token,request=api){
  }
  const latest=await request(prefix+'/pulls/6',token);
  if(latest.head?.sha!==pr.head.sha)throw new Error('PR head changed during inspection');
- return decide(s,{pr:latest,runs:r.workflow_runs,jobs});
+ return {head:latest.head.sha,state:s,decision:decide(s,{pr:latest,runs:r.workflow_runs,jobs})};
 }
+export async function inspect(token,request=api){return (await inspectSnapshot(token,request)).decision;}
 async function main(){console.log(JSON.stringify(await inspect(process.env.GH_TOKEN),null,2));}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('HOLD:',e.message);process.exitCode=1;});
