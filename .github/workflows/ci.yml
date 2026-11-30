@@ -79,6 +79,15 @@ jobs:
           git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
+      - name: Generate or verify Garden candidate migration
+        run: bash scripts/generate-garden-migration.sh
+      - name: Upload CLI-generated Garden migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-garden-migration
+          path: bootstrap-output/migrations/*_daily_vocabulary_garden.sql
+          retention-days: 7
+          if-no-files-found: error
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -123,4 +132,8 @@ jobs:
           test ! -e supabase/migrations/20261130110558_content_studio_core.sql
           git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
-          echo 'Phase 02B2a gate; hosted migration requires separate approval.'
+          test "$(find supabase/migrations -maxdepth 1 -name '*_daily_vocabulary_garden.sql' | wc -l)" -eq 1
+          garden_migration=$(find supabase/migrations -maxdepth 1 -name '*_daily_vocabulary_garden.sql' -print -quit)
+          git ls-files --error-unmatch "$garden_migration"
+          cmp supabase/drafts/daily_vocabulary_garden.sql "$garden_migration"
+          echo 'Garden gate; hosted migration and publication require separate approval.'

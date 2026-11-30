@@ -27,6 +27,16 @@ const mine=await req('/rest/v1/profiles?select=user_id',{token:a.token});assert.
 const other=await req('/rest/v1/profiles?select=user_id&user_id=eq.'+b.id,{token:a.token});assert.deepEqual(other.data,[]);
 const forbidden=await req('/rest/v1/profiles?user_id=eq.'+a.id,{method:'PATCH',token:a.token,body:{user_id:b.id}});assert.ok(forbidden.status>=400,'ownership mutation denied');
 const role=await req('/rest/v1/user_roles?select=*',{token:a.token});assert.ok(role.status>=400,'private role inaccessible');
+const gardenAnon=await req('/rest/v1/rpc/garden_status',{method:'POST',body:{}});
+assert.ok(gardenAnon.status>=400,'anonymous garden denied');
+const gardenA=await req('/rest/v1/rpc/garden_status',{method:'POST',body:{},token:a.token});
+assert.equal(gardenA.status,200,'own garden status');assert.equal(gardenA.data.wateredDays,0);assert.equal(gardenA.data.available,false,'no unreviewed vocabulary published');
+const gardenClaim=await req('/rest/v1/rpc/garden_checkin',{method:'POST',body:{},token:a.token});
+assert.equal(gardenClaim.status,200);assert.equal(gardenClaim.data.dew,20);
+const gardenB=await req('/rest/v1/rpc/garden_status',{method:'POST',body:{},token:b.token});
+assert.equal(gardenB.status,200);assert.equal(gardenB.data.dew,0,'garden rewards isolated');
+const directWords=await req('/rest/v1/garden_words?select=*',{token:a.token});
+assert.ok(directWords.status>=400,'private word bank denied');
 const refresh=await req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:a.refresh}});assert.equal(refresh.status,200,'refresh');
 const logout=await req('/auth/v1/logout?scope=local',{method:'POST',token:refresh.data.access_token});assert.ok(logout.status>=200&&logout.status<300,'logout');
 const after=await req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refresh.data.refresh_token}});assert.ok(after.status>=400,'revoked refresh denied');
