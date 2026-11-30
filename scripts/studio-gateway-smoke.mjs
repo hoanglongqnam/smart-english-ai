@@ -73,8 +73,9 @@ try{
  const firstKey={exerciseId:first.id,version:1,type:first.type,correctOptionId:'turn-left'};
  const secondKey={exerciseId:second.id,version:1,type:second.type,acceptedAnswers:['Go straight.']};
  async function exercise(envelope,answer){
-  const [{id}]=await admin`insert into private.exercise_versions(code,version,publication_id,envelope) values(${envelope.id},1,${revisionId},${JSON.stringify(envelope)}::text::jsonb) returning id`;
+  const [{id}]=await admin`insert into private.exercise_versions(code,version,publication_id,author_id,envelope) values(${envelope.id},1,${revisionId},${author.id},${JSON.stringify(envelope)}::text::jsonb) returning id`;
   await admin`insert into private.exercise_answer_keys(exercise_id,answer_key) values(${id},${JSON.stringify(answer)}::text::jsonb)`;
+  await gateway`select private.exercise_review(${reviewer.id}::uuid,${reviewer.session}::uuid,${id}::uuid,'approve','Synthetic exercise and answer review')`;
   return id;
  }
  const firstId=await exercise(first,firstKey),secondId=await exercise(second,secondKey);

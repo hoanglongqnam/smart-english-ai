@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(23);
+select plan(38);
 insert into auth.users(id,email) values ('30000000-0000-4000-8000-000000000001','studio-author@example.invalid'),('30000000-0000-4000-8000-000000000002','studio-reviewer@example.invalid'),('30000000-0000-4000-8000-000000000003','studio-student@example.invalid');
 insert into private.user_roles(user_id,role) values ('30000000-0000-4000-8000-000000000001','editor'),('30000000-0000-4000-8000-000000000001','admin'),('30000000-0000-4000-8000-000000000002','admin'),('30000000-0000-4000-8000-000000000003','student');
 insert into private.content_sources(id,source_code,title,source_kind,source_version,rights_status,rights_evidence) values ('30000000-0000-4000-8000-000000000004','studio-original','Synthetic original','original','1','approved','Synthetic test rights only'),('30000000-0000-4000-8000-000000000008','studio-unverified','Unverified synthetic','reference','1','unverified',null);
@@ -10,13 +10,27 @@ insert into private.units(id,curriculum_id,code,position,title) values ('3000000
 insert into private.learning_objectives(id,unit_id,code,skill,target_cefr,statement) values ('30000000-0000-4000-8000-000000000007','30000000-0000-4000-8000-000000000006','read-route','reading','A1','Identify a destination from short written directions.');
 
 
-insert into auth.sessions(id,user_id,not_after) values ('40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000003',now()+interval '1 hour'),('40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002',now()+interval '1 hour');
+insert into auth.sessions(id,user_id,not_after) values ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',now()+interval '1 hour'),('40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000003',now()+interval '1 hour'),('40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000002',now()+interval '1 hour');
 select set_config('test.learning_publication',private.studio_submit('30000000-0000-4000-8000-000000000001','learning-route',1,'30000000-0000-4000-8000-000000000004','30000000-0000-4000-8000-000000000007','Synthetic route','Turn right at the park.')::text,true);
 select private.studio_review('30000000-0000-4000-8000-000000000002',current_setting('test.learning_publication')::uuid,'pedagogy','approve','Synthetic review');
 select private.studio_review('30000000-0000-4000-8000-000000000002',current_setting('test.learning_publication')::uuid,'rights','approve','Synthetic rights');
 select private.studio_publish('30000000-0000-4000-8000-000000000002',current_setting('test.learning_publication')::uuid);
-insert into private.exercise_versions(id,code,version,publication_id,envelope) values ('50000000-0000-4000-8000-000000000001','route-one',1,current_setting('test.learning_publication')::uuid,'{"id":"route-one","version":1,"type":"single-choice","prompt":"Which way?","options":[{"id":"left-side","label":"Left"},{"id":"right-side","label":"Right"}]}');
+insert into private.exercise_versions(id,code,version,publication_id,author_id,envelope) values ('50000000-0000-4000-8000-000000000001','route-one',1,current_setting('test.learning_publication')::uuid,'30000000-0000-4000-8000-000000000001','{"id":"route-one","version":1,"type":"single-choice","prompt":"Which way?","options":[{"id":"left-side","label":"Left"},{"id":"right-side","label":"Right"}]}');
 insert into private.exercise_answer_keys(exercise_id,answer_key) values('50000000-0000-4000-8000-000000000001','{"exerciseId":"route-one","version":1,"type":"single-choice","correctOptionId":"right-side"}');
+
+select throws_ok($insert into private.mission_versions(code,version,title,exercise_ids) values('unreviewed-route',1,'Unreviewed',array['50000000-0000-4000-8000-000000000001'::uuid])$,'55000',null,'unreviewed exercise cannot enter mission');
+select throws_ok($select private.exercise_review('30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','approve','Synthetic exercise review')$,'42501',null,'author admin cannot self review');
+select throws_ok($select private.exercise_review('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000001','approve','Synthetic exercise review')$,'42501',null,'student cannot review');
+select throws_ok($select private.exercise_review('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','approve','Synthetic exercise review')$,'42501',null,'review session must match');
+select ok(not has_function_privilege('authenticated','private.exercise_review(uuid,uuid,uuid,text,text)','EXECUTE'),'client cannot approve');
+select ok(not has_function_privilege('smart_english_learning_gateway','private.exercise_retire(uuid,uuid,uuid,text)','EXECUTE'),'learning role cannot retire');
+insert into private.exercise_versions(id,code,version,publication_id,author_id,envelope) values('50000000-0000-4000-8000-000000000005','bad-key',1,current_setting('test.learning_publication')::uuid,'30000000-0000-4000-8000-000000000001','{"id":"bad-key","version":1,"type":"single-choice","prompt":"Which way?","options":[{"id":"left-side","label":"Left"},{"id":"right-side","label":"Right"}]}');
+insert into private.exercise_answer_keys(exercise_id,answer_key) values('50000000-0000-4000-8000-000000000005','{"exerciseId":"bad-key","version":1,"type":"single-choice","correctOptionId":"missing"}');
+select throws_ok($select private.exercise_review('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000005','approve','Synthetic exercise review')$,'23514',null,'invalid answer key cannot approve');
+select lives_ok($select private.exercise_review('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000005','reject','Synthetic exercise review')$,'invalid candidate may be rejected');
+select throws_ok($insert into private.mission_versions(code,version,title,exercise_ids) values('rejected-route',1,'Rejected',array['50000000-0000-4000-8000-000000000005'::uuid])$,'55000',null,'rejected exercise cannot enter mission');
+select lives_ok($select private.exercise_review('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001','approve','Synthetic exercise review')$,'independent review approves exact version');
+select throws_ok($update private.exercise_reviews set decision='reject' where exercise_id='50000000-0000-4000-8000-000000000001'$,'55000',null,'exercise review immutable');
 insert into private.mission_versions(id,code,version,title,exercise_ids) values('50000000-0000-4000-8000-000000000002','route-mission',1,'Synthetic directions',array['50000000-0000-4000-8000-000000000001'::uuid]);
 select ok(not has_table_privilege('authenticated','private.exercise_answer_keys','SELECT'),'client answer key denied');
 select ok(not has_function_privilege('service_role','private.learning_commit(uuid,uuid,uuid,integer,uuid,text,uuid,boolean,text)','EXECUTE'),'service role commit denied');
@@ -45,5 +59,12 @@ select is((select count(*)::int from private.assessment_evidence),1,'one evidenc
 select is((select count(*)::int from private.mission_rewards),1,'one reward');
 select ok((select completed_at is not null from private.mission_sessions where id=current_setting('test.learning_session')::uuid),'mission completed');
 select throws_ok($$update private.exercise_attempts set correct=false$$,'55000',null,'attempt immutable');
+
+select lives_ok($select private.exercise_retire('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001','Synthetic withdrawal')$,'admin retires approved exercise');
+select lives_ok($select private.exercise_retire('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001','Synthetic withdrawal')$,'retirement retry is idempotent');
+set local role smart_english_learning_gateway;
+select throws_ok($select private.learning_state('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003',current_setting('test.learning_session')::uuid)$,'55000',null,'retired exercise mission state denied');
+select throws_ok($select private.learning_start('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000002')$,'55000',null,'retired exercise start denied');
+reset role;
 select * from finish();
 rollback;
