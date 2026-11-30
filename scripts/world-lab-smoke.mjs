@@ -25,6 +25,13 @@ async function run(enabled){
   await page.getByRole('button',{name:'Về điểm bắt đầu'}).click();
   assert.match(await page.locator('[aria-live="polite"]').innerText(),/Town square/);
   assert.equal(await page.locator('canvas').count(),0);
+  const talk=page.getByRole('button',{name:'Trò chuyện',exact:true});
+  await talk.focus();await page.keyboard.press('Enter');
+  await page.getByText('Hello! Welcome to the town square.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Ask for directions / Hỏi đường'}).click();
+  await page.getByText('The lantern street is next to the square.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Góc phố',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Góc phố',exact:true}).getAttribute('aria-pressed'),'true');
   const before3d=scripts.length;
   const sceneRequests=[];
   const capture=request=>{if(request.url().startsWith(base))sceneRequests.push(request);};
@@ -35,6 +42,9 @@ async function run(enabled){
   assert.ok(scripts.length>before3d,'3D selection loads additional JavaScript on demand');
   const details=await canvas.evaluate(el=>{const gl=el.getContext('webgl2');return {version:gl?.getParameter(gl.VERSION),canLose:!!gl?.getExtension('WEBGL_lose_context')};});
   assert.match(details.version,/WebGL 2/);assert.equal(details.canLose,true);
+  await page.getByText('The lantern street is next to the square.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Toàn cảnh',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Toàn cảnh',exact:true}).getAttribute('aria-pressed'),'true');
   const bytes=await page.evaluate(async()=>{
    const entries=performance.getEntriesByType('resource').filter(e=>e.name.includes('/_next/static/chunks/')&&e.name.includes('.js'));
    const urls=[...new Set(entries.map(e=>e.name))];
@@ -57,6 +67,11 @@ async function run(enabled){
   await page.locator('[data-world-renderer="3d"] canvas').waitFor({state:'visible',timeout:30000});
   await page.getByRole('button',{name:'Dùng chế độ 2D'}).click();
   assert.equal(await page.locator('canvas').count(),0);
+  const touch=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  await touch.goto(base+'/world-lab');await touch.getByRole('button',{name:'Lantern street / Phố đèn lồng'}).tap();
+  await touch.getByRole('button',{name:'Trò chuyện',exact:true}).tap();
+  await touch.getByText('Hello! Would you like to see the lanterns?',{exact:true}).waitFor();
+  await touch.getByRole('button',{name:'Kết thúc trò chuyện'}).tap();await touch.close();
   const reduced=await browser.newPage({reducedMotion:'reduce'});
   await reduced.goto(base+'/world-lab');await reduced.getByRole('button',{name:'Thử chế độ 3D'}).click();
   await reduced.getByText(/giảm chuyển động/).waitFor();assert.equal(await reduced.locator('canvas').count(),0);await reduced.close();
@@ -64,7 +79,7 @@ async function run(enabled){
   await noWebgl.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:original.call(this,type,...args);};});
   await noWebgl.goto(base+'/world-lab');await noWebgl.getByRole('button',{name:'Thử chế độ 3D'}).click();
   await noWebgl.getByText(/3D không khả dụng/).waitFor();assert.equal(await noWebgl.locator('canvas').count(),0);await noWebgl.close();
-  console.log('World lab: disabled route, real WebGL2, context loss/retry, 2D, unavailable and reduced motion PASS');
+  console.log('World lab: disabled route, real WebGL2, context loss/retry, 2D, unavailable and reduced motion PASS; keyboard/touch, camera controls and shared dialogue PASS');
  }finally{
   await browser?.close();
   if(server.pid)try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGTERM');}catch{}

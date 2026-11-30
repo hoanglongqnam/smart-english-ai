@@ -2,6 +2,13 @@
 import {Canvas, useThree} from '@react-three/fiber';
 import {useEffect} from 'react';
 import type {WorldLocation} from './world-contract.mjs';
+import {worldCamera,type WorldInteraction} from './world-interaction.mjs';
+
+function CameraPreset({interaction}:{interaction:WorldInteraction}){
+ const camera=useThree(s=>s.camera),invalidate=useThree(s=>s.invalidate);
+ useEffect(()=>{const pose=worldCamera(interaction);camera.position.set(...pose.position);camera.lookAt(...pose.target);camera.updateMatrixWorld();invalidate();},[camera,interaction,invalidate]);
+ return null;
+}
 
 function ContextGuard({onLost}:{onLost:()=>void}) {
  const gl=useThree(state=>state.gl);
@@ -14,10 +21,10 @@ function ContextGuard({onLost}:{onLost:()=>void}) {
  return null;
 }
 
-export default function WorldScene({locations,currentId,onLost}:{locations:WorldLocation[];currentId:string;onLost:()=>void}) {
+export default function WorldScene({locations,currentId,interaction,onLost}:{locations:WorldLocation[];currentId:string;interaction:WorldInteraction;onLost:()=>void}) {
  return <div aria-hidden="true" data-world-renderer="3d" style={{height:320,width:'100%',background:'#dceef1'}}>
   <Canvas camera={{position:[9,10,12],fov:40}} frameloop="demand" dpr={[1,1.5]}>
-   <ContextGuard onLost={onLost}/>
+   <ContextGuard onLost={onLost}/><CameraPreset interaction={interaction}/>
    <color attach="background" args={['#d9edf0']}/>
    <ambientLight intensity={1.5}/><directionalLight position={[4,10,4]} intensity={2}/>
    <mesh rotation={[-Math.PI/2,0,0]}><planeGeometry args={[16,16]}/><meshStandardMaterial color="#d8c69a"/></mesh>
@@ -30,6 +37,8 @@ export default function WorldScene({locations,currentId,onLost}:{locations:World
    {[-3,-1,1,3].map(x=><group key={x} position={[x,2.4,2]}>
     <mesh><sphereGeometry args={[0.25,8,6]}/><meshStandardMaterial color="#d95439"/></mesh>
    </group>)}
+   {locations.map(place=><group key={'guide-'+place.id} position={[place.x+0.8,0,place.z-0.7]}><mesh position={[0,0.65,0]}><cylinderGeometry args={[0.16,0.22,0.8,8]}/><meshStandardMaterial color="#357a71"/></mesh><mesh position={[0,1.2,0]}><sphereGeometry args={[0.19,8,6]}/><meshStandardMaterial color="#edbe92"/></mesh></group>)}
+   {locations.filter(place=>place.id===currentId).map(place=><group key={'avatar-'+place.id} position={[place.x,0.5,place.z]}><mesh position={[0,0.48,0]}><cylinderGeometry args={[0.19,0.24,0.75,8]}/><meshStandardMaterial color="#245f99"/></mesh><mesh position={[0,1,0]}><sphereGeometry args={[0.21,8,6]}/><meshStandardMaterial color="#edbe92"/></mesh></group>)}
    {locations.map(place=><mesh key={place.id} position={[place.x,0.25,place.z]}>
     <cylinderGeometry args={[0.5,0.5,0.5,12]}/><meshStandardMaterial color={place.id===currentId?'#c65d36':'#4e708b'}/>
    </mesh>)}

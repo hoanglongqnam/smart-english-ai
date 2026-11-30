@@ -90,18 +90,20 @@
       "sha": "f296e9d542ec54fd1dbe91f290044d178f9ff15a",
       "ciRunId": 46469791168,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "06B.hoi-an-world",
+      "sha": "ec58b2dbcc43dd70cc41e1d84baf0e6ec5e6e751",
+      "ciRunId": 46471117545,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "06B.hoi-an-world",
+    "id": "06C.navigation-npc",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "06C.navigation-npc",
-      "scope": "Accessible keyboard, touch, camera and deterministic NPC interaction; no independent learning score or reward."
-    },
     {
       "id": "06D.mission-equivalence",
       "scope": "Bind authenticated existing Mission Engine in 2D and 3D; identical prompts, actions, progress and immutable evidence; browser and concurrency regression."
