@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {decide,REQUIRED,validateState} from '../automation/controller.mjs';
+const state=JSON.parse(readFileSync(new URL('../docs/DEVELOPMENT_STATE.json',import.meta.url),'utf8'));
+const head='a'.repeat(40);
+const pr={number:6,head:{ref:state.branch,sha:head,repo:{full_name:state.repository}},base:{ref:'main'},state:'open',draft:true,mergeable:true};
+const run={id:1,run_attempt:1,name:'Smart English CI',workflow_id:435492867,event:'pull_request',head_sha:head,pull_requests:[{number:6}],status:'completed',conclusion:'success'};
+const jobs=REQUIRED.map(name=>({name,run_id:1,run_attempt:1,status:'completed',conclusion:'success'}));
+const d=(s=state,x={})=>decide(s,{pr,runs:[run],jobs,...x});
+test('committed state validates and exact four successful jobs advance only one step',()=>{validateState(state);assert.equal(d().action,'ADVANCE');assert.equal(d().next,'01B.reading-comprehension');});
+test('old, unrelated or non-PR CI never advances',()=>{for(const r of [{...run,head_sha:'b'.repeat(40)},{...run,event:'push'},{...run,workflow_id:2},{...run,pull_requests:[{number:7}]}])assert.equal(d(state,{runs:[r]}).action,'WAIT');});
+test('newest run takes priority; old success cannot mask active or failed run',()=>{assert.equal(d(state,{runs:[run,{...run,id:2,status:'in_progress'}]}).action,'WAIT');assert.equal(d(state,{runs:[run,{...run,id:2,conclusion:'failure'}]}).action,'FIX');});
+test('missing, skipped, duplicate or stale attempt jobs block advance',()=>{for(const j of [jobs.slice(0,3),[...jobs,jobs[0]],jobs.map(x=>({...x,run_attempt:2})),jobs.map(x=>({...x,conclusion:'skipped'}))])assert.equal(d(state,{jobs:j}).action,'HOLD');});
+test('fix budget and explicit hold are enforced',()=>{const r=[{...run,conclusion:'failure'}];assert.equal(d(state,{runs:r}).action,'FIX');assert.equal(d({...state,active:{...state.active,fixes:3}},{runs:r}).action,'HOLD');assert.equal(d({...state,hold:'review'}).action,'HOLD');});
+test('cancelled and skipped CI are not success',()=>{for(const conclusion of ['cancelled','skipped','timed_out','action_required'])assert.equal(d(state,{runs:[{...run,conclusion}]}).action,'HOLD');});
+test('wrong PR, main branch, conflict or nondraft stop',()=>{for(const p of [{...pr,number:7},{...pr,head:{...pr.head,ref:'main'}},{...pr,mergeable:false},{...pr,draft:false}])assert.equal(d(state,{pr:p}).action,'HOLD');});
+test('manual acceptance cannot be passed by CI',()=>{assert.equal(d({...state,queue:[{id:'review',scope:'human review',manualGate:true}]}).action,'HOLD');});

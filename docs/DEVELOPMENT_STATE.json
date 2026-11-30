@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "repository": "hoanglongqnam/smart-english-ai",
+  "branch": "feat/learning-slice-batch-01",
+  "pullRequest": 6,
+  "batch": "01",
+  "mode": "lab-only",
+  "maxFixes": 3,
+  "completed": [
+    {
+      "id": "01B.gapped-text",
+      "sha": "ffa3f7d73155aa83d130fa1dc575a79f0811bafc",
+      "ciRunId": 46437290755,
+      "gate": "PASS_LAB"
+    }
+  ],
+  "active": {
+    "id": "01B.controller-v1",
+    "status": "candidate",
+    "fixes": 0
+  },
+  "queue": [
+    {
+      "id": "01B.reading-comprehension",
+      "scope": "Passage-bound reviewed reading comprehension interaction; technical synthetic acceptance only"
+    },
+    {
+      "id": "01.closeout",
+      "scope": "Review all Batch 01 gates; report evidence and outstanding human decisions",
+      "manualGate": true
+    }
+  ],
+  "hold": null
+}
