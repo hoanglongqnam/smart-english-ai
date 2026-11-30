@@ -71,9 +71,14 @@ jobs:
           cmp supabase/drafts/curriculum_core.sql supabase/migrations/20261130110129_curriculum_core.sql
       - name: Verify committed Content Studio migration
         run: |
-          git ls-files --error-unmatch supabase/migrations/20261130110558_content_studio_core.sql
+          git ls-files --error-unmatch supabase/migrations/20261130111311_content_studio_core.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_content_studio_core.sql' | wc -l)" -eq 1
-          cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130110558_content_studio_core.sql
+          cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
+      - name: Verify committed publication lifecycle migration
+        run: |
+          git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
+          test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
+          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -112,7 +117,10 @@ jobs:
           test ! -e supabase/migrations/20261130095153_foundation_identity.sql
           git ls-files --error-unmatch supabase/migrations/20261130110129_curriculum_core.sql
           cmp supabase/drafts/curriculum_core.sql supabase/migrations/20261130110129_curriculum_core.sql
-          git ls-files --error-unmatch supabase/migrations/20261130110558_content_studio_core.sql
-          cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130110558_content_studio_core.sql
+          git ls-files --error-unmatch supabase/migrations/20261130111311_content_studio_core.sql
+          cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
           test ! -e supabase/migrations/20261130105236_curriculum_core.sql
-          echo 'Phase 02B1 candidate; hosted migration requires separate approval.'
+          test ! -e supabase/migrations/20261130110558_content_studio_core.sql
+          git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
+          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
+          echo 'Phase 02B2a gate; hosted migration requires separate approval.'

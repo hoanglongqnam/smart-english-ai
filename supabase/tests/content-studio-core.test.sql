@@ -44,7 +44,7 @@ select private.studio_review('30000000-0000-4000-8000-000000000002',(select v.id
 update private.content_sources set rights_status='rejected' where id='30000000-0000-4000-8000-000000000004';
 select throws_ok($$select private.studio_publish('30000000-0000-4000-8000-000000000002',(select v.id from private.content_revisions v join private.content_items i on i.id=v.item_id where i.code='changed' and v.version=1))$$,'55000',null,'rights revocation blocks new publication');
 set local role authenticated;
-select is((select count(revision_id)::integer from public.content_publications),1,'student sees only published revision');
+select is((select count(revision_id)::integer from public.content_publications),0,'student cannot see publication after source revocation');
 select throws_ok($$select * from private.content_reviews$$,'42501',null,'reviews hidden');
 reset role;
 select * from finish();

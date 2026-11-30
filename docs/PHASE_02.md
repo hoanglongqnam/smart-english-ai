@@ -24,3 +24,13 @@ Four tables: private content_items, immutable content_revisions and content_revi
 
 ### Phase 02B1 reproducible migration
 Run 46406051210 generated 20261130110558_content_studio_core.sql. The downloaded artifact 15371948783 has SHA-256 2a00acd462712639d98a7efb18bb94badabe334b6b09033104fdc75e3131ea33, matching GitHub metadata; extracted SQL Git blob affc0518a6af6c22b2aee9c56c4dae96723a8a8d matches the draft exactly. App and contracts PASS; database was still running at inspection. Commit exact blob and require full CI on committed filename. No claim of database PASS yet. No cloud changes. Once applied to Cloud, verify exact history and reconcile any MCP-assigned version before next migration.
+
+
+## Phase 02B1 Cloud acceptance
+Main 6f8f0af CI 46407086995 PASS; prior exact PR CI 46406490312 passed 81 pgTAP. Cloud 17/17 RLS, 0 users/publications, 0 WARN/ERROR, 14 intentional private INFO. Applied SQL equals blob affc0518a6af6c22b2aee9c56c4dae96723a8a8d. Align filename to Cloud 20261130111311 without replay.
+## Phase 02B2a publication lifecycle candidate
+Separate active visibility registry, immutable withdrawal audit, admin-only manual withdrawal, automatic withdrawal on source snapshot change, no resurrection on rights restoration or publish retry. The learner RLS policy requires active membership; no client mutation grants. Source lock serializes source change and publication; revision lock serializes manual withdrawal and publication. B1 test expectation updated to deny reads after rights revocation. 18 new pgTAP assertions, expected 99 total. Concurrent multi-connection stress still pending, as are reviewer identity/retention policy, trusted session adapter, UI and original unit. No hosted changes before exact CI PASS. No claim Phase 02 complete. New versions with identical body still blocked by B1 fingerprint policy; refine revision/dedup policy before real content. No API credential or new client-write role provisioned.
+
+
+### Phase 02B2a reproducibility correction
+Run 46407732161: contracts, app, database PASS; 99/99 pgTAP including 18 lifecycle assertions and local REST Auth PASS. CLI generated 20261130111628_publication_lifecycle.sql; CI copied the draft and verified exact equality via cmp before replay. Release gate failed because the generated file was not tracked. Commit the same draft blob (c924ac2c3cd0bd61b05e4aecd818c712f1f8a10f) at the CLI-generated path, enforce exactly one committed lifecycle migration and byte equality, and remove generation from ordinary CI. Full CI on new SHA is mandatory before merge. No hosted changes; concurrent multi-connection stress and server adapter/UI remain pending.
