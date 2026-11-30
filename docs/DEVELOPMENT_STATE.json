@@ -3,7 +3,7 @@
   "repository": "hoanglongqnam/smart-english-ai",
   "branch": "feat/learning-slice-batch-01",
   "pullRequest": 6,
-  "batch": "01",
+  "batch": "02",
   "mode": "lab-only",
   "maxFixes": 3,
   "completed": [
@@ -30,17 +30,43 @@
       "sha": "2cde547c96cf21345f765d5edd5d2554d2978d5e",
       "ciRunId": 46442044593,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.controller-integration",
+      "sha": "25d9e9d76c2ccfed57fdebce782c6b3e75f7fd91",
+      "ciRunId": 46443715326,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "01B.controller-integration",
+    "id": "05A.mastery-evidence-core",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
     {
-      "id": "01.closeout",
-      "scope": "Review all Batch 01 gates; report evidence and outstanding human decisions",
+      "id": "05A.mastery-evidence-adapter",
+      "scope": "Integrate trusted session-bound objective evidence read projection in isolated lab; immutable attempt ownership and objective binding, no direct client grants; concurrency and replay tests."
+    },
+    {
+      "id": "05B.adaptive-planner",
+      "scope": "Deterministic recommendation contract using evidence and prerequisites; no inferred CEFR, unsupported transfer or sensitive profiling; synthetic tests."
+    },
+    {
+      "id": "05C.fsrs-contract",
+      "scope": "Audit lawful technical dependency and pinned FSRS scheduling contract; recall only, immutable review events, concurrent idempotency tests; no old data."
+    },
+    {
+      "id": "05D.ips-experimental",
+      "scope": "Explicit experimental, evidence coverage and uncertainty contract; no proficiency/CEFR conversion or high stakes decisions; synthetic tests."
+    },
+    {
+      "id": "05E.integration-review",
+      "scope": "Independent review of integrated Phase 05 lab including evidence ownership, retries, concurrency, privacy and calibration limits; no hosted writes."
+    },
+    {
+      "id": "02.closeout",
+      "scope": "Manual Batch 02 technical and human closeout; no Batch 03 or release without owner approval.",
       "manualGate": true
     }
   ],

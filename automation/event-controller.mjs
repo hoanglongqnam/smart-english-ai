@@ -66,7 +66,7 @@ function runAgent(executable,args,decision,workDir){
 // A successful subprocess or changed branch SHA is not evidence of progress.
 export function verifyTransition(before,after){
  const a=validateState(before.state),b=validateState(after.state),d=before.decision;
- if(!['FIX','ADVANCE'].includes(d?.action)||d.head!==before.head||!Number.isSafeInteger(d.ciRunId)||d.ciRunId<1||!Number.isSafeInteger(d.attempt)||d.attempt<1||d.step!==a.active.id||!/^[a-f0-9]{40}$/.test(after.head)||after.head===before.head||b.hold!==null)throw new Error('unverified candidate transition');
+ if(a.batch!==b.batch||!['FIX','ADVANCE'].includes(d?.action)||d.head!==before.head||!Number.isSafeInteger(d.ciRunId)||d.ciRunId<1||!Number.isSafeInteger(d.attempt)||d.attempt<1||d.step!==a.active.id||!/^[a-f0-9]{40}$/.test(after.head)||after.head===before.head||b.hold!==null)throw new Error('unverified candidate transition');
  if(d.action==='FIX'){
   if(a.active.fixes>=a.maxFixes||!isDeepStrictEqual(b.completed,a.completed)||!isDeepStrictEqual(b.queue,a.queue)||!isDeepStrictEqual(b.active,{...a.active,fixes:a.active.fixes+1}))throw new Error('invalid repair checkpoint');
  }else{

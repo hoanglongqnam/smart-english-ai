@@ -71,3 +71,6 @@ Exact Controller V1 CI 46440153316 at 2dcea89f PASS 4/4. Record PASS_LAB in stat
 
 ## Controller V2/V3 integration candidate
 Reading Comprehension exact 1983f9ce CI 46441707307 PASS 4/4; isolated controller 2cde547 CI 46442044593 PASS 4/4. Integrate the nine non-overlapping automation/test files from reviewed PR #7 head onto current PR #6 via compare-and-swap, preserving all reading changes and checkpoint history. No merge main, no cloud writes, no new workflow, no secrets. New exact integrated CI required. Manual Batch 01 closeout remains next; external runner/executor and provider live dry-run still HOLD. Controller V3 is a release policy/status candidate, not a live release service.
+
+## Batch 02 / Phase 05A evidence core candidate
+Owner GO continued lab after Batch 01 technical PASS (25d9e9d CI 46443715326, 91 contracts, 193 pgTAP); preserve human/release HOLD. See docs/phases/05-MASTERY-ADAPTIVE.md. Pure deterministic objective evidence projection with scoped immutable attempt IDs, replay deduplication, support separation and distinct exercise-version coverage. Mastery/transfer remain unknown; no UI, DB, real data, Cloud or main changes. Same draft PR #6 for dependency stack; allow explicit Batch 02 state only and block automatic cross-batch transitions. New exact CI required.
