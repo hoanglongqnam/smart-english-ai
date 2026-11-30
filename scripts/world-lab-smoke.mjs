@@ -6,7 +6,8 @@ import {chromium} from 'playwright-core';
 const port=3117,base=`http://127.0.0.1:${port}`;
 await new Promise((resolve,reject)=>{const s=createServer();s.once('error',reject);s.listen(port,'127.0.0.1',()=>s.close(resolve));});
 async function run(enabled){
- const server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,ENABLE_WORLD_LAB:enabled?'1':'0',NEXT_TELEMETRY_DISABLED:'1'},stdio:'ignore',detached:true});
+ const production=process.env.WORLD_LAB_PRODUCTION==='1';
+ const server=spawn(process.execPath,['node_modules/next/dist/bin/next',production?'start':'dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,ENABLE_WORLD_LAB:enabled?'1':'0',NEXT_TELEMETRY_DISABLED:'1'},stdio:'ignore',detached:true});
  let browser;
  try{
   let ready=false;
@@ -25,12 +26,28 @@ async function run(enabled){
   assert.match(await page.locator('[aria-live="polite"]').innerText(),/Town square/);
   assert.equal(await page.locator('canvas').count(),0);
   const before3d=scripts.length;
+  const sceneRequests=[];
+  const capture=request=>{if(request.url().startsWith(base))sceneRequests.push(request);};
+  page.on('request',capture);
   await page.getByRole('button',{name:'Thử chế độ 3D'}).click();
   const canvas=page.locator('[data-world-renderer="3d"] canvas');
   await canvas.waitFor({state:'visible',timeout:30000});
   assert.ok(scripts.length>before3d,'3D selection loads additional JavaScript on demand');
   const details=await canvas.evaluate(el=>{const gl=el.getContext('webgl2');return {version:gl?.getParameter(gl.VERSION),canLose:!!gl?.getExtension('WEBGL_lose_context')};});
   assert.match(details.version,/WebGL 2/);assert.equal(details.canLose,true);
+  const bytes=await page.evaluate(async()=>{
+   const entries=performance.getEntriesByType('resource').filter(e=>e.name.includes('/_next/static/chunks/')&&e.name.includes('.js'));
+   const urls=[...new Set(entries.map(e=>e.name))];
+   return Object.fromEntries(await Promise.all(urls.map(async url=>[url,(await (await fetch(url)).arrayBuffer()).byteLength])));
+  });
+  const beforeUrls=new Set(scripts.slice(0,before3d));
+  const added=Object.entries(bytes).filter(([url])=>!beforeUrls.has(url));
+  const sceneBytes=added.reduce((sum,[,size])=>sum+size,0);
+  assert.ok(sceneBytes>0,'lazy 3D code measurement');
+  if(production)assert.ok(sceneBytes<=3_000_000,`production lazy 3D code bytes ${sceneBytes} exceed budget`);
+  assert.equal(sceneRequests.filter(request=>/\.(glb|gltf|png|jpe?g|webp)(?:\?|$)/i.test(request.url())).length,0);
+  page.off('request',capture);
+  console.log(`${production?'Production':'Development'} lazy 3D JavaScript bytes (decoded response bodies): ${sceneBytes}; external scene assets: 0.`);
   await page.getByRole('button',{name:'Lantern street / Phố đèn lồng'}).click();
   await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
   await page.getByText(/3D bị gián đoạn/).waitFor();

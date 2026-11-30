@@ -84,18 +84,20 @@
       "sha": "e65cd771bf69797c90f5995538f5ecc6543ce678",
       "ciRunId": 46467177963,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "06A.three-provider",
+      "sha": "f296e9d542ec54fd1dbe91f290044d178f9ff15a",
+      "ciRunId": 46469791168,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "06A.three-provider",
+    "id": "06B.hoi-an-world",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "06B.hoi-an-world",
-      "scope": "Original licensed low-poly synthetic Hoi An-inspired scene with bounded asset manifest and byte budget; no map or geography accuracy claim."
-    },
     {
       "id": "06C.navigation-npc",
       "scope": "Accessible keyboard, touch, camera and deterministic NPC interaction; no independent learning score or reward."

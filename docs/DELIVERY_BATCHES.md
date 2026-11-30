@@ -98,3 +98,6 @@ Exact Batch 02 review eb411e736f7024fc51bf254e8427fec2162c096a CI 46462097959 PA
 
 ## 06A Three provider candidate
 Foundation PR #6 exact CI 46467177963 at e65cd771bf69797c90f5995538f5ecc6543ce678 PASS 4/4. Add exact Three 0.187.0, Fiber 9.8.2 and matching types via npm lockfile; opt-in lazy WebGL2 synthetic geometry, context-loss 2D fallback and user retry. Preserve accessible 2D navigation, reduced-motion fallback, no Vercel access, no data or asset fetches. Browser smoke runs in the existing database job; local smoke, 131 contracts, lint, typecheck, build and npm audit pass. Real 06B world, actual byte measurement, phone performance, mission equivalence and human gates remain outstanding; exact candidate CI required.
+
+## 06B synthetic world candidate
+Exact provider CI 46469791168 at f296e9d542ec54fd1dbe91f290044d178f9ff15a PASS 4/4. Add original code-generated scene with houses, lanterns and river and no external assets; production local browser measured 924,881 decoded lazy code bytes and zero external asset bytes. No claim of map accuracy, authenticated mission equivalence or target-phone performance. Exact candidate CI and future human gates required.
