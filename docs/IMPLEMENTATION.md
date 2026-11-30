@@ -9,3 +9,6 @@ Contracts PASS; app dependency install/audit PASS, ESLint failed on two internal
 
 ## Reproducibility correction (run 46398455925)
 Application, contracts and database jobs all passed, pgTAP 16/16 and local Auth/REST smoke passed. Gate correctly failed because lockfile/config were not committed. Commit the exact lockfile reconstructed from the successful CI log (424 package entries; lockfile v3) and the semantically identical CLI-generated local JSONC config, without comments. Require npm ci and committed config/migration; remove temporary lockfile logging. Final gate must pass on the new SHA. No hosted database changes.
+
+## Cloud Foundation hardening candidate
+See docs/FOUNDATION_CLOUD_ACCEPTANCE.md. Main CI PASS; exact Cloud migration SQL verified and filename aligned, platform ACL hardening regression candidate, Vercel READY. Phase 02 design in docs/PHASE_02.md. No Cloud ACL change or additional migration before CI.
