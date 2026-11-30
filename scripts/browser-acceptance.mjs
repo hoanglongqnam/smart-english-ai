@@ -42,8 +42,14 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await p.goto(origin+'/studio');
   const title='Browser original '+stamp,code='browser-'+stamp;
   await p.getByLabel('Mã nội dung').fill(code);
-  await p.getByLabel('Nguồn',{exact:true}).selectOption(source);
-  await p.getByLabel('Mục tiêu học tập').selectOption(objective);
+  stage='author select source and objective';
+  const sourceField=p.getByRole('combobox',{name:'Nguồn',exact:true});
+  const objectiveField=p.getByRole('combobox',{name:'Mục tiêu học tập',exact:true});
+  await sourceField.selectOption(source);
+  await objectiveField.selectOption(objective);
+  assert.equal(await sourceField.inputValue(),source);
+  assert.equal(await objectiveField.inputValue(),objective);
+  stage='author submit draft';
   await p.getByLabel('Tiêu đề').fill(title);
   await p.getByLabel('Nội dung',{exact:true}).fill('Walk past the library. Stop at the museum.');
   await p.getByRole('button',{name:'Tạo nháp'}).click();
@@ -57,13 +63,16 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   const card=article(r);
   // Scope forms with a CSS :has selector rather than depending on row order.
   for(const dimension of ['pedagogy','rights']){
+   stage='review '+dimension;
    const form=card.locator('form:has(input[name="dimension"][value="'+dimension+'"])');
    await form.locator('textarea[name=note]').fill('Synthetic browser review');
    await form.getByRole('button',{name:'Gửi kiểm duyệt'}).click();
    await card.locator('form:has(input[name="dimension"][value="'+dimension+'"])').waitFor({state:'detached'});
   }
+  stage='publish reviewed passage';
   await card.getByRole('button',{name:'Xuất bản',exact:true}).click();
   await card.getByText('Đang phát hành',{exact:false}).waitFor();
+  stage='withdraw publication';
   await card.locator('textarea[name=note]').fill('Synthetic browser withdrawal');
   await card.getByRole('button',{name:'Thu hồi nội dung'}).click();
   await card.getByText('Đã thu hồi',{exact:false}).waitFor();

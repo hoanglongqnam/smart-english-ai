@@ -23,8 +23,8 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<{s
     <input type="hidden" name="operation" value="submit"/>
     <label>Mã nội dung<input name="itemCode" required pattern={"[a-z0-9][a-z0-9\\-]{1,79}"} maxLength={80}/></label>
     <label>Phiên bản<input name="version" type="number" min={1} max={2147483647} defaultValue={1} required/></label>
-    <label>Nguồn<select name="sourceId" required>{data.sources.map(s=><option key={s.id} value={s.id}>{s.title} — {s.rights_status}</option>)}</select></label>
-    <label>Mục tiêu học tập<select name="objectiveId" required>{data.objectives.map(o=><option key={o.id} value={o.id}>{o.target_cefr} · {o.skill} · {o.statement}</option>)}</select></label>
+    <label htmlFor="studio-source">Nguồn</label><select id="studio-source" name="sourceId" required>{data.sources.map(s=><option key={s.id} value={s.id}>{s.title} — {s.rights_status}</option>)}</select>
+    <label htmlFor="studio-objective">Mục tiêu học tập</label><select id="studio-objective" name="objectiveId" required>{data.objectives.map(o=><option key={o.id} value={o.id}>{o.target_cefr} · {o.skill} · {o.statement}</option>)}</select>
     <label>Tiêu đề<input name="title" required maxLength={200}/></label>
     <label>Nội dung<textarea name="body" rows={5} required maxLength={4000}/></label>
     <button>Tạo nháp</button>
@@ -38,7 +38,7 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<{s
     <p>Sư phạm: {r.reviews.pedagogy??'chờ'} · Bản quyền: {r.reviews.rights??'chờ'}</p>
     {data.role==='admin'&&!r.own&&r.status==='draft'&&(['pedagogy','rights'] as const).filter(d=>!r.reviews[d]).map(d=><form action={studioAction} key={d}>
      <input type="hidden" name="operation" value="review"/><input type="hidden" name="revisionId" value={r.id}/><input type="hidden" name="dimension" value={d}/>
-     <label>{d==='pedagogy'?'Duyệt sư phạm':'Duyệt bản quyền'}<select name="decision"><option value="approve">Phê duyệt</option><option value="reject">Từ chối</option></select></label>
+     <label htmlFor={`decision-${r.id}-${d}`}>{d==='pedagogy'?'Duyệt sư phạm':'Duyệt bản quyền'}</label><select id={`decision-${r.id}-${d}`} name="decision"><option value="approve">Phê duyệt</option><option value="reject">Từ chối</option></select>
      <label>Ghi chú<textarea name="note" required maxLength={1000}/></label><button>Gửi kiểm duyệt</button>
     </form>)}
     {data.role==='admin'&&!r.own&&r.status==='approved'&&<form action={studioAction}><input type="hidden" name="operation" value="publish"/><input type="hidden" name="revisionId" value={r.id}/><button>Xuất bản</button></form>}
