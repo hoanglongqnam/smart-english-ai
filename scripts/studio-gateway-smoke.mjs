@@ -38,7 +38,13 @@ try{
  await admin`grant smart_english_studio_gateway to smart_english_studio_login`;
  const restricted=new URL(dbUrl);restricted.username='smart_english_studio_login';restricted.password=password;
  gateway=postgres(restricted.toString(),{ssl:false,prepare:false,max:4});
- async function call(actor,cmd){const [{result}]=await gateway`select private.studio_gateway_call(${actor.id}::uuid,${actor.session}::uuid,${JSON.stringify(cmd)}::jsonb) as result`;return result;}
+ async function call(actor,cmd){const [{result}]=await gateway`select private.studio_gateway_call(${actor.id}::uuid,${actor.session}::uuid,${JSON.stringify(cmd)}::text::jsonb) as result`;return result;}
+ // Regression: driver must deliver a JSON object, not a JSON-encoded string.
+ const probe={action:'list'};
+ const [{kind,decoded}]=await gateway`select jsonb_typeof(${JSON.stringify(probe)}::text::jsonb) as kind, ${JSON.stringify(probe)}::text::jsonb as decoded`;
+ assert.equal(kind,'object','gateway JSON wire type');
+ assert.deepEqual(decoded,probe,'gateway JSON round trip');
+ console.log('Studio gateway JSON binding PASS');
  await assert.rejects(gateway`select * from private.content_revisions`,e=>e.code==='42501');
  await assert.rejects(call(learner,{action:'list'}),e=>e.code==='42501');
  await assert.rejects(call({...author,session:reviewer.session},{action:'list'}),e=>e.code==='42501');

@@ -44,7 +44,8 @@ async function verifiedActor(){
 async function call(command:StudioCommand|{action:'list'}){
  const actor=await verifiedActor();
  const sql=db();
- const rows=await sql<{result:unknown}[]>`select private.studio_gateway_call(${actor.userId}::uuid,${actor.sessionId}::uuid,${JSON.stringify(command)}::jsonb) as result`;
+ // Bind serialized JSON as text so Postgres.js cannot apply its JSON serializer a second time.
+ const rows=await sql<{result:unknown}[]>`select private.studio_gateway_call(${actor.userId}::uuid,${actor.sessionId}::uuid,${JSON.stringify(command)}::text::jsonb) as result`;
  if(rows.length!==1)throw new Error('STUDIO_RESULT');
  return rows[0].result;
 }
