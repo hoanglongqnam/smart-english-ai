@@ -6,3 +6,6 @@ Gates: bootstrap artifacts reviewed/committed; next CI npm ci/quality/build/DB/A
 
 ## CI correction (run 46394460506)
 Contracts PASS; app dependency install/audit PASS, ESLint failed on two internal links; database CLI 3.4.0 generated config.jsonc rather than config.toml. Fix internal Links and JSONC bootstrap, keep generated migration name from observed CLI output. Lockfile artifact downloaded and digest verified, still needs repository commit. No hosted changes. New CI candidate pending; gate remains fail-closed.
+
+## Reproducibility correction (run 46398455925)
+Application, contracts and database jobs all passed, pgTAP 16/16 and local Auth/REST smoke passed. Gate correctly failed because lockfile/config were not committed. Commit the exact lockfile reconstructed from the successful CI log (424 package entries; lockfile v3) and the semantically identical CLI-generated local JSONC config, without comments. Require npm ci and committed config/migration; remove temporary lockfile logging. Final gate must pass on the new SHA. No hosted database changes.

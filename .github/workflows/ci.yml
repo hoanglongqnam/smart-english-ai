@@ -30,7 +30,6 @@ jobs:
       - name: Install reviewed candidate dependencies
         run: |
           node -v
-          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts; fi
           npm ci
       - name: Export reproducible lockfile for review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -39,9 +38,6 @@ jobs:
           path: package-lock.json
           retention-days: 7
           if-no-files-found: error
-      - name: Transfer public lockfile candidate for review
-        if: ${{ !hashFiles('package-lock.json') || github.event_name == 'pull_request' }}
-        run: node scripts/export-lockfile.mjs
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
@@ -63,17 +59,11 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts; fi
           npm ci
           npx --no-install supabase --version
-          bash scripts/bootstrap-local.sh
-      - name: Export CLI-generated migration and configuration
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: candidate-supabase
-          path: bootstrap-output/
-          retention-days: 7
-          if-no-files-found: error
+          test -s supabase/config.jsonc
+          npx --no-install supabase config validate
+          test -s supabase/migrations/20261130095153_foundation_identity.sql
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -107,7 +97,6 @@ jobs:
           test "$CONTRACTS" = success
           test "$APP" = success
           test "$DATABASE" = success
-          test -f package-lock.json
-          test -f supabase/config.jsonc
+          git ls-files --error-unmatch package-lock.json supabase/config.jsonc
           git ls-files 'supabase/migrations/*.sql' | grep -q .
           echo 'Foundation gate only; hosted migration requires separate approval.'
