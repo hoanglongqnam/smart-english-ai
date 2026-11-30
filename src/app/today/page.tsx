@@ -1,0 +1,13 @@
+import {redirect} from 'next/navigation';
+import {configured,userClient} from '@/infrastructure/supabase/server';
+import {logout} from '@/app/login/actions';
+export const dynamic='force-dynamic';
+export default async function Today({searchParams}:{searchParams:Promise<{error?:string}>}){
+ if(!configured()) redirect('/login');
+ const client=await userClient();
+ const {data:{user},error}=await client.auth.getUser();
+ if(error||!user) redirect('/login');
+ const {data:profile,error:profileError}=await client.from('profiles').select('display_name,locale').eq('user_id',user.id).maybeSingle();
+ if(profileError||!profile) return <main><h1>Hồ sơ chưa sẵn sàng</h1><form action={logout}><button>Đăng xuất</button></form></main>;
+ return <main><h1>Hành trình hôm nay</h1>{(await searchParams).error==='logout'&&<p role="alert">Chưa đăng xuất thành công.</p>}<p>Chào {profile.display_name??'học viên'}!</p><p>Trình độ: chưa đủ bằng chứng đánh giá.</p><p>Chưa có nhiệm vụ được phát hành.</p><form action={logout}><button>Đăng xuất</button></form></main>;
+}

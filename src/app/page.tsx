@@ -1,0 +1,4 @@
+import Link from 'next/link';
+export default function Home(){
+ return <main><p className="eyebrow">LEARN · EXPLORE · COMMUNICATE</p><h1>Tiếng Anh là một hành trình khám phá.</h1><p>Học theo nhiệm vụ, trình độ và mục tiêu phù hợp. Nền tảng đang được xây dựng mới cho học sinh THCS.</p><Link className="primary" href="/login">Vào khu vực học tập</Link><section className="tiles" aria-label="Định hướng sản phẩm"><article className="tile"><h2>Học theo năng lực</h2><p>CEFR và mục tiêu chương trình là hai chiều độc lập.</p></article><article className="tile"><h2>Hiểu và vận dụng</h2><p>Bằng chứng học tập giúp định hướng luyện tập.</p></article><article className="tile"><h2>Khám phá thế giới</h2><p>Nhiệm vụ 2D trước, trải nghiệm 3D sau khi nghiệm thu.</p></article></section><p className="notice">Phiên bản Foundation: chưa mở bài học, AI hay đăng ký công khai.</p></main>;
+}
