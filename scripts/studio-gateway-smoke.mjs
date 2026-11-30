@@ -1,11 +1,18 @@
 // Real local Auth + separate restricted DB login; no hosted credentials.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import postgres from 'postgres';
 import {browserAcceptance} from './browser-acceptance.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
-const st=JSON.parse(execFileSync('npx',['--no-install','supabase','status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+import {createRecallReviewService,FSRS_TARGET} from '../src/modules/mastery/recall-review-contract.mjs';
+import {createRecallPostgresStore} from '../src/modules/mastery/recall-postgres-store.mjs';
+import {fsrsProvider} from '../src/modules/mastery/fsrs-provider.mjs';
+// The database job installs pinned dependencies; run the real-provider tests there.
+execFileSync(process.execPath,['--test',fileURLToPath(new URL('./fsrs-provider.test.mjs',import.meta.url))],{stdio:'inherit'});
+const cli=new URL('../node_modules/supabase/dist/supabase.js',import.meta.url);
+const st=JSON.parse(execFileSync(process.execPath,[fileURLToPath(cli),'status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const api=st.API_URL??st.api_url,key=st.PUBLISHABLE_KEY??st.ANON_KEY??st.publishable_key??st.anon_key;
 const dbUrl=new URL(st.DB_URL??st.db_url);
 assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
@@ -86,6 +93,31 @@ try{
  await admin`grant smart_english_learning_gateway to smart_english_learning_login`;
  const learningUrl=new URL(dbUrl);learningUrl.username='smart_english_learning_login';learningUrl.password=learningPassword;
  learning=postgres(learningUrl.toString(),{ssl:false,prepare:false,max:8});
+ // FSRS: independent restricted connections, real provider, transaction rollback and replay.
+ const recallInstant='2026-01-01T00:00:00.000Z';
+ const fresh={dueAt:recallInstant,lastReviewAt:null,stability:0,difficulty:0,elapsedDays:0,scheduledDays:0,reps:0,lapses:0,learningSteps:0,state:0};
+ const [{id:recallCard}]=await admin`insert into private.recall_cards(learner_id,exercise_id,scheduler,data) values(${learner.id}::uuid,${firstId}::uuid,${FSRS_TARGET},${JSON.stringify(fresh)}::text::jsonb) returning id`;
+ const recallActor={learnerId:learner.id,sessionId:learner.session};
+ const reviewService=(connection,clock=()=>recallInstant,actor=recallActor)=>createRecallReviewService({verifyActor:async()=>actor,store:createRecallPostgresStore(connection),scheduler:fsrsProvider,clock});
+ const reviewId=crypto.randomUUID(),request={cardId:recallCard,reviewId,expectedRevision:0,rating:3};
+ await assert.rejects(learning`select * from private.recall_cards`,e=>e.code==='42501');
+ await assert.rejects(reviewService(learning,()=>recallInstant,{learnerId:peer.id,sessionId:peer.session})(request),e=>e.code==='42501');
+ await assert.rejects(reviewService(learning,()=>recallInstant,{learnerId:learner.id,sessionId:peer.session})(request),e=>e.code==='42501');
+ const repeated=await Promise.all(Array.from({length:8},()=>reviewService(learning)(request)));
+ for(const receipt of repeated) assert.deepEqual(receipt,repeated[0]);
+ const [{n:events1}]=await admin`select count(*)::int as n from private.recall_review_events where card_id=${recallCard}::uuid`;assert.equal(events1,1);
+ const later=repeated[0].dueAt;
+ const competing=await Promise.allSettled([1,2].map(()=>reviewService(learning,()=>later)({cardId:recallCard,reviewId:crypto.randomUUID(),expectedRevision:1,rating:3})));
+ assert.equal(competing.filter(x=>x.status==='fulfilled').length,1);
+ const [{n:events2}]=await admin`select count(*)::int as n from private.recall_review_events where card_id=${recallCard}::uuid`;assert.equal(events2,2);
+ await assert.rejects(admin`delete from private.recall_review_events where card_id=${recallCard}::uuid`,e=>e.code==='55000');
+ const restarted=postgres(learningUrl.toString(),{ssl:false,prepare:false,max:2});
+ try {assert.deepEqual(await reviewService(restarted)(request),repeated[0]);} finally {await restarted.end();}
+ const current=competing.find(x=>x.status==='fulfilled').value;
+ const rollbackRequest={cardId:recallCard,reviewId:crypto.randomUUID(),expectedRevision:2,rating:3};
+ await assert.rejects(learning.begin(async tx=>{await reviewService(tx,()=>current.dueAt)(rollbackRequest);throw new Error('rollback probe');}),/rollback probe/);
+ const [{n:events3}]=await admin`select count(*)::int as n from private.recall_review_events where card_id=${recallCard}::uuid`;assert.equal(events3,2);
+ console.log('FSRS provider, restricted session, concurrency, replay, rollback, reconnect PASS');
  const denied=e=>e.code==='42501',conflict=e=>e.code==='55000';
  async function list(user){const [{result}]=await learning`select private.learning_list(${user.id}::uuid,${user.session}::uuid) as result`;return result}
  async function start(user){const [{result}]=await learning`select private.learning_start(${user.id}::uuid,${user.session}::uuid,${mission}::uuid) as result`;return result}
@@ -171,6 +203,8 @@ try{
  await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin});
 
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
+ assert.deepEqual(await reviewService(learning)(request),repeated[0]);
+ await assert.rejects(reviewService(learning,()=>current.dueAt)(rollbackRequest),conflict);
  // Revocation between prepare and commit must block the write and safe reads.
  await assert.rejects(commit({userId:peer.id,sessionId:peer.session},pending,{exerciseId:firstId,correct:true,modelVersion:'deterministic-v1'}),conflict);
  await assert.rejects(state(peer,peerSession),conflict);
@@ -178,6 +212,7 @@ try{
  assert.ok(!(await list(peer)).some(m=>m.id===mission));
  const [{n:peerAttempts}]=await admin`select count(*)::int as n from private.exercise_attempts where session_id=${peerSession}`;assert.equal(peerAttempts,0);
  await admin`delete from private.user_roles where user_id=${learner.id} and role='student'`;
+ await assert.rejects(reviewService(learning)(request),denied);
  await assert.rejects(list(learner),denied);
  await assert.rejects(evidence(learner),denied);
  console.log('Learning withdrawal between prepare/commit, ownership and role revocation PASS');

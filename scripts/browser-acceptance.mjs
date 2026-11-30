@@ -1,7 +1,8 @@
 // Real browser session + Next.js server actions against the same isolated Docker stack.
 // No test-only application routes, no bypassed auth, no hosted credentials.
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer} from 'node:net';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
 export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin}){
@@ -9,6 +10,8 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
  assert.ok(!process.env.VERCEL,'isolated lab only');
+ // Never attach to a leftover or unrelated server using stale test credentials.
+ await new Promise((resolve,reject)=>{const probe=createServer();probe.once('error',reject);probe.listen(3001,'127.0.0.1',()=>probe.close(resolve));});
  const child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3001'],{
   env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
@@ -25,7 +28,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    await delay(1000);
   }
   assert.ok(ready,'Next dev ready');
-  chrome=await chromium.launch({headless:true});
+  chrome=await chromium.launch({headless:true,...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
   const context=()=>chrome.newContext({viewport:{width:390,height:844}});
   async function login(user){
    const ctx=await context(),page=await ctx.newPage();page.setDefaultTimeout(30000);
@@ -342,6 +345,6 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   throw error;
  }finally{
   if(chrome)await chrome.close();
-  if(child.pid){try{process.kill(-child.pid,'SIGTERM')}catch{/* already stopped */}}
+  if(child.pid){try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(child.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-child.pid,'SIGTERM')}catch{/* already stopped */}}
  }
 }
