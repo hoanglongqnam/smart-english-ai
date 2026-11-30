@@ -48,17 +48,23 @@
       "sha": "632b0103eac8c850a5e302833d4ee1f5eb5c1fd2",
       "ciRunId": 46449040405,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "05B.adaptive-planner",
+      "sha": "b22c0dbb64c9f3f7f242fbfd31808c21748afdc4",
+      "ciRunId": 46450168344,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "05B.adaptive-planner",
+    "id": "05C.fsrs-contract",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
     {
-      "id": "05C.fsrs-contract",
-      "scope": "Audit lawful technical dependency and pinned FSRS scheduling contract; recall only, immutable review events, concurrent idempotency tests; no old data."
+      "id": "05C.fsrs-provider-integration",
+      "scope": "Install exact ts-fsrs 5.4.2 after registry integrity and license verification with npm-generated lockfile; real FSRS-6 deterministic fixtures with fuzz disabled; atomic durable review persistence and concurrency tests in lab. No mocked scheduler may count as provider acceptance; HOLD if dependency cannot be verified."
     },
     {
       "id": "05D.ips-experimental",
