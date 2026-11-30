@@ -1,0 +1,3 @@
+export type TaskKind='true-false'|'odd-one-out'|'ipa-pronounced-differently'|'ipa-stressed-syllable'|'fill-in-blank'|'word-form';
+export const TASK_KINDS:Readonly<Record<TaskKind,{interaction:'single-choice'|'short-answer';label:string}>>;
+export function validateTaskKind(exercise:unknown):void;

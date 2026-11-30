@@ -116,7 +116,10 @@ create table private.exercise_versions (
  envelope jsonb not null,
  unique(code,version),
  check(jsonb_typeof(envelope)='object' and envelope ?& array['id','version','type','prompt','options']
- and (envelope-array['id','version','type','prompt','options'])='{}'::jsonb
+ and (envelope-array['id','version','type','prompt','options','taskKind'])='{}'::jsonb
+ and (not(envelope ? 'taskKind') or coalesce(jsonb_typeof(envelope->'taskKind')='string' and
+ ((envelope->>'type'='single-choice' and envelope->>'taskKind' in ('true-false','odd-one-out','ipa-pronounced-differently','ipa-stressed-syllable')) or
+ (envelope->>'type'='short-answer' and envelope->>'taskKind' in ('fill-in-blank','word-form'))),false))
  and (envelope->>'id') is not distinct from code
  and (envelope->'version') is not distinct from to_jsonb(version)
  and coalesce(envelope->>'type' in ('single-choice','short-answer'),false)
@@ -182,6 +185,10 @@ begin
  select * into strict e from private.exercise_versions where id=p_exercise;
  select answer_key into strict k from private.exercise_answer_keys where exercise_id=p_exercise;
  kind:=e.envelope->>'type'; opts:=e.envelope->'options';
+ if e.envelope->>'taskKind'='true-false' and opts is distinct from '[{"id":"true","label":"True"},{"id":"false","label":"False"}]'::jsonb then
+  raise exception 'invalid true-false options' using errcode='23514'; end if;
+ if e.envelope->>'taskKind'='fill-in-blank' and (strpos(e.envelope->>'prompt','____')>0 or cardinality(string_to_array(e.envelope->>'prompt','___'))<>2) then
+  raise exception 'one blank required' using errcode='23514'; end if;
  if char_length(btrim(e.envelope->>'prompt')) not between 1 and 1000
  or char_length(e.envelope->>'prompt')>1000
  or k->>'exerciseId' is distinct from e.code

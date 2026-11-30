@@ -1,3 +1,4 @@
+import type {TaskKind} from '@/modules/exercises/task-kinds.mjs';
 import 'server-only';
 import postgres from 'postgres';
 import {configured} from '@/infrastructure/supabase/server';
@@ -54,7 +55,7 @@ export function studioErrorCode(error:unknown){
 export type ExerciseStudioOverview={
  role:'admin'|'editor';
  publications:{id:string;title:string;version:number}[];
- exercises:{id:string;code:string;version:number;own:boolean;status:string;exercise:{type:string;prompt:string;options:{id:string;label:string}[]};answerKey:{correctOptionId?:string;acceptedAnswers?:string[]}}[];
+ exercises:{id:string;code:string;version:number;own:boolean;status:string;exercise:{type:string;taskKind?:TaskKind;prompt:string;options:{id:string;label:string}[]};answerKey:{correctOptionId?:string;acceptedAnswers?:string[]}}[];
  missions:{id:string;code:string;version:number;title:string;stepCount:number;available:boolean}[];
 };
 async function exerciseCall(command:unknown){

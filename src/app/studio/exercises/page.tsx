@@ -1,3 +1,4 @@
+import {TASK_KINDS} from '@/modules/exercises/task-kinds.mjs';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
 import {studioEnabled,exerciseStudioOverview,studioErrorCode,type ExerciseStudioOverview} from '@/modules/studio/server';
@@ -15,16 +16,17 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  return <main className="studio"><Link href="/studio">Về Content Studio</Link><h1>Ngân hàng câu hỏi</h1><p>Câu hỏi và đáp án phải được duyệt độc lập. Chỉ phiên bản hợp lệ mới được đưa vào nhiệm vụ.</p>
  {status&&Object.hasOwn(notices,status)&&<p role="status" className="notice">{notices[status]}</p>}
  <section><h2>Biên soạn câu hỏi</h2>{!data.publications.length?<p>Chưa có nguồn nội dung đang phát hành.</p>:
- (['choice','short'] as const).map(kind=><form key={kind} action={exerciseAction} aria-label={kind==='choice'?'Tạo trắc nghiệm':'Tạo câu trả lời ngắn'}>
- <h3>{kind==='choice'?'Trắc nghiệm hai lựa chọn':'Câu trả lời ngắn'}</h3><input type="hidden" name="operation" value={kind}/>
+ (['choice','short','boolean'] as const).map(kind=><form key={kind} action={exerciseAction} aria-label={kind==='choice'?'Tạo trắc nghiệm':kind==='boolean'?'Tạo đúng sai':'Tạo câu trả lời ngắn'}>
+ <h3>{kind==='choice'?'Trắc nghiệm 2–6 lựa chọn':kind==='boolean'?'Đúng / sai':'Câu trả lời ngắn'}</h3><input type="hidden" name="operation" value={kind}/>
  <label htmlFor={kind+'-publication'}>Nội dung nguồn</label><select id={kind+'-publication'} name="publicationId" required>{data.publications.map(p=><option key={p.id} value={p.id}>{p.title} · v{p.version}</option>)}</select>
+ {kind!=='boolean'&&<><label htmlFor={kind+'-task-kind'}>Dạng bài</label><select id={kind+'-task-kind'} name="taskKind"><option value="">Thông thường</option>{Object.entries(TASK_KINDS).filter(([key,v])=>key!=='true-false'&&v.interaction===(kind==='choice'?'single-choice':'short-answer')).map(([key,v])=><option key={key} value={key}>{v.label}</option>)}</select></>}
  <label>Mã câu hỏi<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label>
  <label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label>
  <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
- {kind==='choice'?<><label>Lựa chọn A<input name="optionA" required maxLength={300}/></label><label>Lựa chọn B<input name="optionB" required maxLength={300}/></label><label htmlFor="correct-option">Đáp án đúng</label><select id="correct-option" name="correct"><option value="option-a">A</option><option value="option-b">B</option></select></>:<label>Đáp án chấp nhận (mỗi dòng một đáp án)<textarea name="answers" required maxLength={8016} rows={4}/></label>}
+ {kind==='choice'?<>{['A','B','C','D','E','F'].map((letter,i)=><label key={letter}>Lựa chọn {letter}<input name={'option'+letter} required={i<2} maxLength={300}/></label>)}<label htmlFor="correct-option">Đáp án đúng</label><select id="correct-option" name="correct">{['A','B','C','D','E','F'].map(letter=><option key={letter} value={'option-'+letter.toLowerCase()}>{letter}</option>)}</select></>:kind==='boolean'?<><label htmlFor="boolean-correct">Đáp án đúng</label><select id="boolean-correct" name="correct"><option value="true">True</option><option value="false">False</option></select></>:<><p>Với dạng điền từ, đánh dấu đúng một chỗ trống bằng ba dấu gạch dưới (___). Với dạng từ, ghi rõ từ gốc trong câu hỏi.</p><label>Đáp án chấp nhận (mỗi dòng một đáp án)<textarea name="answers" required maxLength={8016} rows={4}/></label></>}
  <button>Tạo câu hỏi nháp</button></form>)}</section>
  <section><h2>Hàng đợi câu hỏi</h2><p>Tối đa 100 phiên bản theo quyền truy cập.</p><div className="studio-list">
- {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>
+ {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>{e.exercise.taskKind&&<p>{TASK_KINDS[e.exercise.taskKind]?.label}</p>}
  {e.exercise.options.map(o=><p key={o.id}>{o.label}{e.answerKey.correctOptionId===o.id?' (đúng)':''}</p>)}
  {e.answerKey.acceptedAnswers&&<p className="studio-passage">Đáp án: {e.answerKey.acceptedAnswers.join(' / ')}</p>}
  {data.role==='admin'&&!e.own&&e.status==='draft'&&<form action={exerciseAction}><input type="hidden" name="operation" value="review"/><input type="hidden" name="exerciseId" value={e.id}/><label htmlFor={'review-'+e.id}>Quyết định</label><select id={'review-'+e.id} name="decision"><option value="approve">Phê duyệt</option><option value="reject">Từ chối</option></select><label>Ghi chú<textarea name="note" required maxLength={1000}/></label><button>Duyệt câu hỏi</button></form>}

@@ -1,3 +1,4 @@
+import {TASK_KINDS} from '@/modules/exercises/task-kinds.mjs';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
 import {randomUUID} from 'node:crypto';
@@ -16,7 +17,7 @@ export default async function Mission({params,searchParams}:{params:Promise<{id:
  {status&&<p className="notice" role="alert">Chưa ghi nhận yêu cầu mới. Tiến độ hiện tại đã được tải lại.</p>}
  {state.lastCorrect!==null&&<p role="status" className="notice">{state.lastCorrect?'Câu trước: chính xác.':'Câu trước: chưa chính xác. Cần luyện tập thêm.'}</p>}
  {state.completed?<section className="tile"><h2>Hoàn thành nhiệm vụ!</h2><p>Đã ghi nhận tiến độ và 1 điểm tham gia. Kết quả này không xác định trình độ CEFR.</p></section>:
- state.exercise&&<section><div className="tile"><h2>Đọc tình huống</h2><p className="studio-passage">{state.passage}</p><h2>{state.exercise.prompt}</h2>
+ state.exercise&&<section><div className="tile"><h2>Đọc tình huống</h2><p className="studio-passage">{state.passage}</p>{state.exercise.taskKind&&<p className="eyebrow">{TASK_KINDS[state.exercise.taskKind].label}</p>}<h2>{state.exercise.prompt}</h2>
  <form action={answerAction}>
  <input type="hidden" name="sessionId" value={id}/><input type="hidden" name="expectedRevision" value={state.revision}/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
  {state.exercise.type==='single-choice'?<fieldset><legend>Chọn một đáp án</legend>{state.exercise.options.map(o=><label className="choice" key={o.id}><input type="radio" name="response" value={o.id} required/>{o.label}</label>)}</fieldset>:

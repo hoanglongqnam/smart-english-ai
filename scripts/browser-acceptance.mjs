@@ -59,15 +59,17 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
 
   stage='author exercise draft';
   await p.goto(origin+'/studio/exercises');
-  const question='Where do you stop? '+stamp;
+  const question='Complete: Stop at ___. '+stamp;
   const form=p.getByRole('form',{name:'Tạo câu trả lời ngắn'});
   await form.getByRole('combobox',{name:'Nội dung nguồn'}).selectOption(publicationId);
+  await form.getByRole('combobox',{name:'Dạng bài',exact:true}).selectOption('fill-in-blank');
   await form.getByLabel('Mã câu hỏi').fill('browser-question-'+stamp);
   await form.getByLabel('Câu hỏi',{exact:true}).fill(question);
   await form.getByLabel('Đáp án chấp nhận',{exact:false}).fill('At the park.');
   await form.getByRole('button',{name:'Tạo câu hỏi nháp'}).click();
   const questionCard=page=>page.locator('article').filter({has:page.getByRole('heading',{name:question,exact:true})});
   await questionCard(p).getByText('Chờ duyệt',{exact:false}).waitFor();
+  await questionCard(p).getByText('Điền một chỗ trống',{exact:true}).waitFor();
   assert.equal(await questionCard(p).getByRole('button',{name:'Duyệt câu hỏi'}).count(),0);
   await authorBrowser.ctx.close();
   stage='review and publish';
@@ -106,6 +108,18 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await mf.getByRole('button',{name:'Phát hành nhiệm vụ'}).click();
   const missionCard=r.locator('article').filter({has:r.getByRole('heading',{name:newTitle,exact:true})});
   await missionCard.getByText('Khả dụng',{exact:false}).waitFor();
+  stage='student completes expanded variant';
+  const variantBrowser=await login(student),vp=variantBrowser.page;
+  await vp.goto(origin+'/learn');
+  await vp.locator('article').filter({has:vp.getByRole('heading',{name:newTitle,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();
+  await vp.waitForURL(/\/learn\/[0-9a-f-]{36}$/);
+  await vp.getByRole('heading',{name:question,exact:true}).waitFor();
+  await vp.getByText('Điền một chỗ trống',{exact:true}).waitFor();
+  await vp.getByLabel('Câu trả lời',{exact:true}).fill('At the park.');
+  await vp.getByRole('button',{name:'Gửi câu trả lời'}).click();
+  await vp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+  await vp.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+  await variantBrowser.ctx.close();
   stage='retire exercise';
   await qcard.getByLabel('Lý do thu hồi').fill('Synthetic retirement');
   await qcard.getByRole('button',{name:'Thu hồi câu hỏi'}).click();

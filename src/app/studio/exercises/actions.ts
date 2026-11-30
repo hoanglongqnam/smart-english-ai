@@ -17,12 +17,14 @@ export async function exerciseAction(form:FormData){
  let status='ok';
  try{
   const op=form.get('operation');
-  if(op==='choice'||op==='short'){
-   const v=fields(form,['publicationId','code','version','prompt',...(op==='choice'?['optionA','optionB','correct']:['answers'])]);
+  if(op==='choice'||op==='short'||op==='boolean'){
+   const v=fields(form,['publicationId','code','version','prompt',...(op==='choice'?['taskKind','optionA','optionB','optionC','optionD','optionE','optionF','correct']:op==='boolean'?['correct']:['taskKind','answers'])]);
    if(!uuid.test(v.publicationId)||!code.test(v.code))throw new TypeError('invalid binding');
-   const type=op==='choice'?'single-choice':'short-answer';
-   const exercise=parseExercise({id:v.code,version:version(v.version),type,prompt:v.prompt,options:op==='choice'?[{id:'option-a',label:v.optionA},{id:'option-b',label:v.optionB}]:[]});
-   const answerKey=op==='choice'?{exerciseId:exercise.id,version:exercise.version,type,correctOptionId:v.correct}:{exerciseId:exercise.id,version:exercise.version,type,acceptedAnswers:v.answers.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   const type=op==='short'?'short-answer':'single-choice';
+   const options=op==='boolean'?[{id:'true',label:'True'},{id:'false',label:'False'}]:op==='choice'?['A','B','C','D','E','F'].map(letter=>({id:'option-'+letter.toLowerCase(),label:v['option'+letter]})).filter(o=>o.label.trim()):[];
+   const taskKind=op==='boolean'?'true-false':v.taskKind;
+   const exercise=parseExercise({id:v.code,version:version(v.version),type,prompt:v.prompt,options,...(taskKind?{taskKind}:{})});
+   const answerKey=op!=='short'?{exerciseId:exercise.id,version:exercise.version,type,correctOptionId:v.correct}:{exerciseId:exercise.id,version:exercise.version,type,acceptedAnswers:v.answers.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
    await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
   }else if(op==='review'||op==='retire'){
    const v=fields(form,op==='review'?['exerciseId','decision','note']:['exerciseId','note']);
