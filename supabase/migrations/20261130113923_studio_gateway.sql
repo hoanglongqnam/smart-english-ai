@@ -105,4 +105,191 @@ end
 $$;
 revoke all on function private.studio_gateway_call(uuid,uuid,jsonb) from public,anon,authenticated,service_role;
 grant execute on function private.studio_gateway_call(uuid,uuid,jsonb) to smart_english_studio_gateway;
+
+-- Phase 03/04: private immutable assessment and mission persistence.
+create table private.exercise_versions (
+ id uuid primary key default gen_random_uuid(),
+ code text not null check(code ~ '^[a-z0-9][a-z0-9-]{1,79}$'),
+ version integer not null check(version>0),
+ publication_id uuid not null references public.content_publications(revision_id),
+ envelope jsonb not null,
+ unique(code,version),
+ check(jsonb_typeof(envelope)='object' and envelope ?& array['id','version','type','prompt','options']
+ and (envelope-array['id','version','type','prompt','options'])='{}'::jsonb
+ and (envelope->>'id') is not distinct from code
+ and (envelope->'version') is not distinct from to_jsonb(version)
+ and coalesce(envelope->>'type' in ('single-choice','short-answer'),false)
+ and jsonb_typeof(envelope->'prompt')='string' and jsonb_typeof(envelope->'options')='array')
+);
+create index exercise_versions_publication_idx on private.exercise_versions(publication_id);
+create table private.exercise_answer_keys (
+ exercise_id uuid primary key references private.exercise_versions(id),
+ answer_key jsonb not null check(jsonb_typeof(answer_key)='object')
+);
+create table private.mission_versions (
+ id uuid primary key default gen_random_uuid(),
+ code text not null check(code ~ '^[a-z0-9][a-z0-9-]{1,79}$'),
+ version integer not null check(version>0),
+ title text not null check(char_length(btrim(title)) between 1 and 200),
+ exercise_ids uuid[] not null check(cardinality(exercise_ids) between 1 and 30 and array_ndims(exercise_ids)=1 and array_lower(exercise_ids,1)=1 and array_position(exercise_ids,null) is null),
+ unique(code,version)
+);
+create function private.learning_validate_mission() returns trigger
+language plpgsql security invoker set search_path=pg_catalog as $$
+begin
+ if (select count(distinct x) from unnest(new.exercise_ids) x)<>cardinality(new.exercise_ids)
+ or (select count(*) from private.exercise_versions e join private.exercise_answer_keys k on k.exercise_id=e.id where e.id=any(new.exercise_ids))<>cardinality(new.exercise_ids)
+ then raise exception 'invalid mission steps' using errcode='23514'; end if;
+ return new;
+end
+$$;
+create trigger validate_mission before insert on private.mission_versions for each row execute function private.learning_validate_mission();
+create table private.mission_sessions (
+ id uuid primary key default gen_random_uuid(),
+ user_id uuid not null references auth.users(id),
+ mission_id uuid not null references private.mission_versions(id),
+ step_index integer not null default 0 check(step_index>=0),
+ revision integer not null default 0 check(revision>=0),
+ completed_at timestamptz,
+ unique(user_id,mission_id)
+);
+create index mission_sessions_mission_idx on private.mission_sessions(mission_id);
+create table private.exercise_attempts (
+ id uuid primary key default gen_random_uuid(),
+ session_id uuid not null references private.mission_sessions(id),
+ exercise_id uuid not null references private.exercise_versions(id),
+ idempotency_key uuid not null,
+ expected_revision integer not null check(expected_revision>=0),
+ response text not null check(char_length(response)<=500 and char_length(btrim(response))>=1),
+ correct boolean not null,
+ scoring_model text not null check(scoring_model='deterministic-v1'),
+ resulting_revision integer not null check(resulting_revision=expected_revision+1),
+ resulting_step_index integer not null check(resulting_step_index>=0),
+ completed boolean not null,
+ created_at timestamptz not null default now(),
+ unique(session_id,idempotency_key),unique(session_id,expected_revision)
+);
+create index exercise_attempts_exercise_idx on private.exercise_attempts(exercise_id);
+create table private.assessment_evidence (
+ attempt_id uuid primary key references private.exercise_attempts(id),
+ objective_id uuid not null references private.learning_objectives(id),
+ support text not null check(support='independent'),
+ correct boolean not null,
+ created_at timestamptz not null default now()
+);
+create index assessment_evidence_objective_idx on private.assessment_evidence(objective_id);
+create table private.mission_rewards (
+ session_id uuid primary key references private.mission_sessions(id),
+ points integer not null check(points=1),
+ created_at timestamptz not null default now()
+);
+do $acl$
+declare t text;
+begin
+ foreach t in array array['exercise_versions','exercise_answer_keys','mission_versions','mission_sessions','exercise_attempts','assessment_evidence','mission_rewards']
+ loop
+  execute format('alter table private.%I enable row level security',t);
+  execute format('revoke all on private.%I from public,anon,authenticated,service_role',t);
+  if t<>'mission_sessions' then
+   execute format('create trigger learning_immutable before update or delete on private.%I for each row execute function private.studio_immutable()',t);
+  end if;
+ end loop;
+end
+$acl$;
+do $role$
+begin
+ if not exists(select 1 from pg_roles where rolname='smart_english_learning_gateway') then
+  create role smart_english_learning_gateway nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+ end if;
+ if exists(select 1 from pg_roles where rolname='smart_english_learning_gateway' and
+ (rolcanlogin or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls))
+ or exists(select 1 from pg_auth_members m join pg_roles r on r.oid=m.member where r.rolname='smart_english_learning_gateway')
+ then raise exception 'unexpected learning gateway role'; end if;
+end
+$role$;
+grant usage on schema private to smart_english_learning_gateway;
+-- Only a trusted server with verified user and session may use these functions.
+create function private.learning_assert_actor(p_actor uuid,p_auth_session uuid) returns void
+language plpgsql security invoker set search_path=pg_catalog as $$
+begin
+ perform 1 from auth.users u where u.id=p_actor and not coalesce(u.is_anonymous,true) and (u.banned_until is null or u.banned_until<=now()) for share;
+ if not found then raise exception 'user not permitted' using errcode='42501'; end if;
+ perform 1 from auth.sessions s where s.id=p_auth_session and s.user_id=p_actor and (s.not_after is null or s.not_after>now()) for share;
+ if not found then raise exception 'session not permitted' using errcode='42501'; end if;
+ perform 1 from private.user_roles where user_id=p_actor and role='student' for share;
+ if not found then raise exception 'student required' using errcode='42501'; end if;
+end
+$$;
+create function private.learning_start(p_actor uuid,p_auth_session uuid,p_mission uuid) returns uuid
+language plpgsql security definer set search_path=pg_catalog as $$
+declare m private.mission_versions%rowtype; sid uuid;
+begin
+ perform private.learning_assert_actor(p_actor,p_auth_session);
+ select * into strict m from private.mission_versions where id=p_mission;
+ perform 1 from public.content_active_publications a where a.revision_id in
+ (select e.publication_id from private.exercise_versions e where e.id=any(m.exercise_ids)) order by a.revision_id for share;
+ if exists(select 1 from private.exercise_versions e where e.id=any(m.exercise_ids) and not exists(select 1 from public.content_active_publications a where a.revision_id=e.publication_id))
+ then raise exception 'mission unavailable' using errcode='55000'; end if;
+ insert into private.mission_sessions(user_id,mission_id) values(p_actor,p_mission) on conflict(user_id,mission_id) do nothing;
+ select id into strict sid from private.mission_sessions where user_id=p_actor and mission_id=p_mission;
+ return sid;
+end
+$$;
+create function private.learning_prepare(p_actor uuid,p_auth_session uuid,p_session uuid,p_expected integer,p_key uuid,p_response text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare s private.mission_sessions%rowtype; m private.mission_versions%rowtype; e private.exercise_versions%rowtype; a private.exercise_attempts%rowtype; k jsonb;
+begin
+ perform private.learning_assert_actor(p_actor,p_auth_session);
+ if p_key is null or p_expected is null or p_expected<0 or p_response is null or char_length(btrim(p_response)) not between 1 and 500 or char_length(p_response)>500
+ then raise exception 'invalid attempt' using errcode='22023'; end if;
+ select * into s from private.mission_sessions where id=p_session and user_id=p_actor;
+ if not found then raise exception 'session ownership required' using errcode='42501'; end if;
+ select * into a from private.exercise_attempts where session_id=s.id and idempotency_key=p_key;
+ if found then
+  if a.expected_revision<>p_expected or a.response<>p_response then raise exception 'idempotency conflict' using errcode='55000'; end if;
+  return jsonb_build_object('kind','receipt','attemptId',a.id,'correct',a.correct,'revision',a.resulting_revision,'stepIndex',a.resulting_step_index,'completed',a.completed);
+ end if;
+ if s.revision<>p_expected or s.completed_at is not null then raise exception 'stale progress' using errcode='55000'; end if;
+ select * into strict m from private.mission_versions where id=s.mission_id;
+ select * into strict e from private.exercise_versions where id=m.exercise_ids[s.step_index+1];
+ perform 1 from public.content_active_publications where revision_id=e.publication_id for share;
+ if not found then raise exception 'content unavailable' using errcode='55000'; end if;
+ select answer_key into strict k from private.exercise_answer_keys where exercise_id=e.id;
+ return jsonb_build_object('kind','score','exerciseId',e.id,'exercise',e.envelope,'answerKey',k);
+end
+$$;
+create function private.learning_commit(p_actor uuid,p_auth_session uuid,p_session uuid,p_expected integer,p_key uuid,p_response text,p_exercise uuid,p_correct boolean,p_model text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare s private.mission_sessions%rowtype; m private.mission_versions%rowtype; e private.exercise_versions%rowtype; a private.exercise_attempts%rowtype; prep jsonb; objective uuid; next_index integer; done boolean;
+begin
+ perform private.learning_assert_actor(p_actor,p_auth_session);
+ select * into s from private.mission_sessions where id=p_session and user_id=p_actor for update;
+ if not found then raise exception 'session ownership required' using errcode='42501'; end if;
+ prep:=private.learning_prepare(p_actor,p_auth_session,p_session,p_expected,p_key,p_response);
+ if prep->>'kind'='receipt' then
+  select * into strict a from private.exercise_attempts where session_id=s.id and idempotency_key=p_key;
+  if a.exercise_id is distinct from p_exercise or a.correct is distinct from p_correct or a.scoring_model is distinct from p_model
+  then raise exception 'score receipt conflict' using errcode='55000'; end if;
+  return prep;
+ end if;
+ if (prep->>'exerciseId')::uuid is distinct from p_exercise or p_correct is null or p_model is distinct from 'deterministic-v1'
+ then raise exception 'invalid score binding' using errcode='22023'; end if;
+ select * into strict m from private.mission_versions where id=s.mission_id;
+ select * into strict e from private.exercise_versions where id=p_exercise;
+ select objective_id into strict objective from private.content_revisions where id=e.publication_id;
+ next_index:=s.step_index+1; done:=next_index=cardinality(m.exercise_ids);
+ insert into private.exercise_attempts(session_id,exercise_id,idempotency_key,expected_revision,response,correct,scoring_model,resulting_revision,resulting_step_index,completed)
+ values(s.id,e.id,p_key,p_expected,p_response,p_correct,p_model,p_expected+1,next_index,done) returning * into a;
+ insert into private.assessment_evidence(attempt_id,objective_id,support,correct) values(a.id,objective,'independent',p_correct);
+ update private.mission_sessions set step_index=next_index,revision=p_expected+1,completed_at=case when done then now() else null end where id=s.id;
+ if done then insert into private.mission_rewards(session_id,points) values(s.id,1); end if;
+ return jsonb_build_object('kind','receipt','attemptId',a.id,'correct',a.correct,'revision',a.resulting_revision,'stepIndex',a.resulting_step_index,'completed',a.completed);
+end
+$$;
+revoke all on function private.learning_validate_mission() from public,anon,authenticated,service_role;
+revoke all on function private.learning_assert_actor(uuid,uuid) from public,anon,authenticated,service_role;
+revoke all on function private.learning_start(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+revoke all on function private.learning_prepare(uuid,uuid,uuid,integer,uuid,text) from public,anon,authenticated,service_role;
+revoke all on function private.learning_commit(uuid,uuid,uuid,integer,uuid,text,uuid,boolean,text) from public,anon,authenticated,service_role;
+grant execute on function private.learning_start(uuid,uuid,uuid),private.learning_prepare(uuid,uuid,uuid,integer,uuid,text),private.learning_commit(uuid,uuid,uuid,integer,uuid,text,uuid,boolean,text) to smart_english_learning_gateway;
 commit;
