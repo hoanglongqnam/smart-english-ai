@@ -120,7 +120,7 @@ create table private.exercise_versions (
  and ((envelope->>'type'='matching' and jsonb_typeof(envelope->'leftItems') is not distinct from 'array') or (envelope->>'type'<>'matching' and not(envelope ? 'leftItems')))
  and ((envelope->>'type'='cloze-choice' and jsonb_typeof(envelope->'slots') is not distinct from 'array') or (envelope->>'type'<>'cloze-choice' and not(envelope ? 'slots')))
  and (not(envelope ? 'taskKind') or coalesce(jsonb_typeof(envelope->'taskKind')='string' and
- ((envelope->>'type'='single-choice' and envelope->>'taskKind' in ('true-false','odd-one-out','ipa-pronounced-differently','ipa-stressed-syllable')) or
+ ((envelope->>'type'='single-choice' and envelope->>'taskKind' in ('true-false','odd-one-out','ipa-pronounced-differently','ipa-stressed-syllable','reading-comprehension')) or
  (envelope->>'type'='short-answer' and envelope->>'taskKind' in ('fill-in-blank','word-form','sentence-transformation','sentence-combining','proofreading','trios')) or
  (envelope->>'type'='multi-blank' and envelope->>'taskKind'='open-cloze')),false))
  and (envelope->>'id') is not distinct from code
@@ -188,6 +188,11 @@ begin
  select * into strict e from private.exercise_versions where id=p_exercise;
  select answer_key into strict k from private.exercise_answer_keys where exercise_id=p_exercise;
  kind:=e.envelope->>'type'; opts:=e.envelope->'options';
+ if e.envelope->>'taskKind'='reading-comprehension' and not exists(
+  select 1 from private.content_revisions c join private.learning_objectives o on o.id=c.objective_id
+  join public.content_publications p on p.revision_id=c.id
+  where c.id=e.publication_id and o.skill='reading' and char_length(btrim(p.body))>0
+ ) then raise exception 'reading publication required' using errcode='23514'; end if;
  if e.envelope->>'taskKind'='true-false' and opts is distinct from '[{"id":"true","label":"True"},{"id":"false","label":"False"}]'::jsonb then
   raise exception 'invalid true-false options' using errcode='23514'; end if;
  if e.envelope->>'taskKind'='fill-in-blank' and (strpos(e.envelope->>'prompt','____')>0 or cardinality(string_to_array(e.envelope->>'prompt','___'))<>2) then
@@ -589,11 +594,13 @@ begin
      join public.content_active_publications a on a.revision_id=p.revision_id order by p.published_at desc,p.revision_id limit 100) q),'[]'::jsonb),
   'exercises',coalesce((select jsonb_agg(to_jsonb(q)) from
     (select v.id,v.code,v.version,v.envelope as exercise,key.answer_key as "answerKey",v.author_id=p_actor as own,
+     case when v.envelope->>'taskKind'='reading-comprehension' and a.revision_id is not null then cp.body else null end as "readingPassage",
      case when w.exercise_id is not null then 'retired' when r.decision='reject' then 'rejected'
       when a.revision_id is null then 'unavailable' when r.decision='approve' then 'approved' else 'draft' end as status
      from private.exercise_versions v join private.exercise_answer_keys key on key.exercise_id=v.id
      left join private.exercise_reviews r on r.exercise_id=v.id left join private.exercise_retirements w on w.exercise_id=v.id
      left join public.content_active_publications a on a.revision_id=v.publication_id
+     join public.content_publications cp on cp.revision_id=v.publication_id
      where admin_ok or v.author_id=p_actor order by v.code,v.version desc limit 100) q),'[]'::jsonb),
   'missions',case when admin_ok then coalesce((select jsonb_agg(to_jsonb(q)) from
    (select id,code,version,title,cardinality(exercise_ids) as "stepCount",

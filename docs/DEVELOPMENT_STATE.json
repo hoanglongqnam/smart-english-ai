@@ -12,18 +12,20 @@
       "sha": "ffa3f7d73155aa83d130fa1dc575a79f0811bafc",
       "ciRunId": 46437290755,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.controller-v1",
+      "sha": "2dcea89f50b7bcd7a085e52ffbfa7c7430f4a973",
+      "ciRunId": 46440153316,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "01B.controller-v1",
+    "id": "01B.reading-comprehension",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "01B.reading-comprehension",
-      "scope": "Passage-bound reviewed reading comprehension interaction; technical synthetic acceptance only"
-    },
     {
       "id": "01.closeout",
       "scope": "Review all Batch 01 gates; report evidence and outstanding human decisions",

@@ -1,6 +1,7 @@
 import {blankCount} from './multi-blank-contract.mjs';
 // Pedagogical variants are distinct from the response/scoring interaction.
 export const TASK_KINDS=Object.freeze({
+ 'reading-comprehension':{interaction:'single-choice',label:'Đọc hiểu'},
  'true-false':{interaction:'single-choice',label:'Đúng / sai'},
  'odd-one-out':{interaction:'single-choice',label:'Tìm từ khác loại'},
  'ipa-pronounced-differently':{interaction:'single-choice',label:'Phát âm khác biệt (dạng viết)'},

@@ -39,3 +39,6 @@ Multi-blank public prompt contains 2–4 nonoverlapping ___ markers, no choices;
 
 ## Gapped Text integrated candidate
 2–4 ordered gaps marked ___ in original text; shared pool of 3–6 sentences with at least one distractor. Each sentence ID is usable once; correctGaps is an exact ordered subset of the immutable published options. Native selects and deterministic all-or-nothing score; no partial credit, semantic inference or old content imported. Pending CI.
+
+## Reading Comprehension integrated candidate
+Single-choice pedagogical variant reading-comprehension, tied to existing immutable publication and reading objective. No free-form passage in question envelope; staff sees active bound text and independent review approves question/key. Learner sees same passage, existing deterministic scorer. No new content imported, no semantic inference or proficiency claim. Pending exact CI; multi-question passage grouping remains deferred.

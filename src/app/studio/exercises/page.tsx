@@ -25,6 +25,7 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  <label>Mã câu hỏi<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label>
  <label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label>
  <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
+ {kind==='choice'&&<p>Đọc hiểu: chọn nguồn đã phát hành có mục tiêu đọc; câu hỏi và đáp án phải dựa vào chính đoạn đọc đó. Người duyệt sẽ thấy đoạn đọc gắn với phiên bản câu hỏi.</p>}
  {kind==='choice'?<>{['A','B','C','D','E','F'].map((letter,i)=><label key={letter}>Lựa chọn {letter}<input name={'option'+letter} required={i<2} maxLength={300}/></label>)}<label htmlFor="correct-option">Đáp án đúng</label><select id="correct-option" name="correct">{['A','B','C','D','E','F'].map(letter=><option key={letter} value={'option-'+letter.toLowerCase()}>{letter}</option>)}</select></>:kind==='boolean'?<><label htmlFor="boolean-correct">Đáp án đúng</label><select id="boolean-correct" name="correct"><option value="true">True</option><option value="false">False</option></select></>:<><p>Với dạng điền từ, đánh dấu đúng một chỗ trống bằng ba dấu gạch dưới (___). Với dạng từ, ghi rõ từ gốc trong câu hỏi. Với Trios, ghi ba chỗ trống ___ dùng chung một từ. Viết lại câu, nối câu và sửa lỗi sai cần liệt kê các đáp án tương đương đã được kiểm duyệt.</p><label>Đáp án chấp nhận (mỗi dòng một đáp án)<textarea name="answers" required maxLength={8016} rows={4}/></label></>}
  <button>Tạo câu hỏi nháp</button></form>)}
  {data.publications.length>0&&STRUCTURED_TYPES.map(kind=><form key={kind} action={exerciseAction} aria-label={'Tạo '+structuredLabels[kind]}>
@@ -61,7 +62,7 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  <p>Nhập một chỉ số đúng cho mỗi ô, theo thứ tự, cách nhau bằng khoảng trắng.</p>
  <button>Tạo câu hỏi nháp</button></form>}</section>
  <section><h2>Hàng đợi câu hỏi</h2><p>Tối đa 100 phiên bản theo quyền truy cập.</p><div className="studio-list">
- {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>{e.exercise.taskKind&&<p>{TASK_KINDS[e.exercise.taskKind]?.label}</p>}
+ {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>{e.exercise.taskKind&&<p>{TASK_KINDS[e.exercise.taskKind]?.label}</p>}{e.exercise.taskKind==='reading-comprehension'&&e.readingPassage&&<div><p className="eyebrow">Đoạn đọc đã phát hành</p><p className="studio-passage">{e.readingPassage}</p></div>}
  {e.exercise.options.map(o=><p key={o.id}>{o.label}{e.answerKey.correctOptionId===o.id?' (đúng)':''}</p>)}
  {e.exercise.leftItems&&<p>Vế trái: {e.exercise.leftItems.map(o=>o.label).join(' / ')}</p>}
  {e.answerKey.correctOptionIds&&<p>Đáp án đúng: {e.answerKey.correctOptionIds.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' / ')}</p>}
