@@ -116,13 +116,14 @@ create table private.exercise_versions (
  envelope jsonb not null,
  unique(code,version),
  check(jsonb_typeof(envelope)='object' and envelope ?& array['id','version','type','prompt','options']
- and (envelope-array['id','version','type','prompt','options','taskKind'])='{}'::jsonb
+ and (envelope-array['id','version','type','prompt','options','taskKind','leftItems'])='{}'::jsonb
+ and ((envelope->>'type'='matching' and jsonb_typeof(envelope->'leftItems') is not distinct from 'array') or (envelope->>'type'<>'matching' and not(envelope ? 'leftItems')))
  and (not(envelope ? 'taskKind') or coalesce(jsonb_typeof(envelope->'taskKind')='string' and
  ((envelope->>'type'='single-choice' and envelope->>'taskKind' in ('true-false','odd-one-out','ipa-pronounced-differently','ipa-stressed-syllable')) or
  (envelope->>'type'='short-answer' and envelope->>'taskKind' in ('fill-in-blank','word-form'))),false))
  and (envelope->>'id') is not distinct from code
  and (envelope->'version') is not distinct from to_jsonb(version)
- and coalesce(envelope->>'type' in ('single-choice','short-answer'),false)
+ and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching'),false)
  and jsonb_typeof(envelope->'prompt')='string' and jsonb_typeof(envelope->'options')='array')
 );
 create index exercise_versions_publication_idx on private.exercise_versions(publication_id);
@@ -180,7 +181,7 @@ $$;
 -- still require an independent human reviewer; this is not a second scorer.
 create function private.exercise_validate_key(p_exercise uuid) returns void
 language plpgsql security invoker set search_path=pg_catalog as $$
-declare e private.exercise_versions%rowtype; k jsonb; opts jsonb; kind text;
+declare e private.exercise_versions%rowtype; k jsonb; opts jsonb; kind text; items jsonb; field_name text; key_vector jsonb;
 begin
  select * into strict e from private.exercise_versions where id=p_exercise;
  select answer_key into strict k from private.exercise_answer_keys where exercise_id=p_exercise;
@@ -211,6 +212,32 @@ begin
   or (select count(distinct o->>'id') from jsonb_array_elements(opts) o)<>jsonb_array_length(opts)
   or not exists(select 1 from jsonb_array_elements(opts) o where o->>'id'=k->>'correctOptionId')
   then raise exception 'invalid choice options' using errcode='23514'; end if;
+ elsif kind in ('multiple-answer','sentence-order','matching') then
+  -- Validate option/left item structure independently of the server scorer.
+  for items in select opts union all select e.envelope->'leftItems' where kind='matching' loop
+   if jsonb_typeof(items) is distinct from 'array' then raise exception 'invalid structured items' using errcode='23514'; end if;
+   if jsonb_array_length(items) not between 2 and 6 then raise exception 'invalid structured item count' using errcode='23514'; end if;
+   if exists(select 1 from jsonb_array_elements(items) o where jsonb_typeof(o)<>'object') then raise exception 'invalid structured item object' using errcode='23514'; end if;
+   if exists(select 1 from jsonb_array_elements(items) o where not(o ?& array['id','label']) or (o-array['id','label'])<>'{}'::jsonb
+     or jsonb_typeof(o->'id') is distinct from 'string' or jsonb_typeof(o->'label') is distinct from 'string'
+     or o->>'id' !~ '^[a-z0-9][a-z0-9-]{1,23}$'
+     or char_length(btrim(o->>'label')) not between 1 and 300 or char_length(o->>'label')>300)
+    or (select count(distinct o->>'id') from jsonb_array_elements(items) o)<>jsonb_array_length(items)
+   then raise exception 'invalid structured items' using errcode='23514'; end if;
+  end loop;
+  if kind='matching' and jsonb_array_length(e.envelope->'leftItems')<>jsonb_array_length(opts)
+  then raise exception 'mismatched pairs' using errcode='23514'; end if;
+  field_name:=case kind when 'multiple-answer' then 'correctOptionIds' when 'sentence-order' then 'correctOrder' else 'correctMatches' end;
+  key_vector:=k->field_name;
+  if not(k ?& array['exerciseId','version','type',field_name]) or (k-array['exerciseId','version','type',field_name])<>'{}'::jsonb
+   or jsonb_typeof(key_vector) is distinct from 'array'
+  then raise exception 'invalid structured key' using errcode='23514'; end if;
+  if jsonb_array_length(key_vector) not between 1 and jsonb_array_length(opts)
+   or (kind<>'multiple-answer' and jsonb_array_length(key_vector)<>jsonb_array_length(opts))
+   or exists(select 1 from jsonb_array_elements(key_vector) v where jsonb_typeof(v)<>'string'
+      or not exists(select 1 from jsonb_array_elements(opts) o where o->>'id'=v#>>'{}'))
+   or (select count(distinct v) from jsonb_array_elements(key_vector) v)<>jsonb_array_length(key_vector)
+  then raise exception 'invalid structured key vector' using errcode='23514'; end if;
  elsif kind='short-answer' then
   if jsonb_array_length(opts)<>0 or not(k ?& array['exerciseId','version','type','acceptedAnswers'])
   or (k-array['exerciseId','version','type','acceptedAnswers'])<>'{}'::jsonb

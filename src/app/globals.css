@@ -3,3 +3,5 @@
 .studio form{max-width:720px}.studio select,.studio textarea{width:100%;border:1px solid #84988c;border-radius:6px;padding:10px;font:inherit;background:white;color:inherit}.studio select:focus-visible,.studio textarea:focus-visible{outline:3px solid #b56b1b;outline-offset:3px}.studio textarea{resize:vertical}.studio-list{display:grid;gap:16px}.studio-passage{white-space:pre-wrap;overflow-wrap:anywhere}.studio article form{padding:12px;margin:12px 0}.studio section{margin-top:32px}
 
 .learning progress{width:100%;max-width:640px;height:16px;accent-color:#175d48}.learning form{max-width:640px}.learning fieldset{border:0;padding:0}.learning .choice{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #d7e4dd;border-radius:8px}.learning .choice input{width:auto;accent-color:#175d48}.learning .choice:focus-within{outline:2px solid #175d48}
+
+.learning select{display:block;width:100%;padding:10px;border:1px solid #84988c;border-radius:6px;font:inherit;background:white;color:inherit}.learning button:disabled{opacity:.5;cursor:not-allowed}

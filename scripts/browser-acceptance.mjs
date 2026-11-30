@@ -71,6 +71,23 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await questionCard(p).getByText('Chờ duyệt',{exact:false}).waitFor();
   await questionCard(p).getByText('Điền một chỗ trống',{exact:true}).waitFor();
   assert.equal(await questionCard(p).getByRole('button',{name:'Duyệt câu hỏi'}).count(),0);
+  const structuredCases=[
+   {type:'multiple-answer',form:'Tạo Chọn nhiều đáp án',prompt:'Choose two directions. '+stamp,items:'Left\nApple\nRight',solution:'1 3'},
+   {type:'sentence-order',form:'Tạo Sắp xếp câu',prompt:'Order the words. '+stamp,items:'straight\nGo',solution:'2 1'},
+   {type:'matching',form:'Tạo Nối cặp',prompt:'Match the directions. '+stamp,items:'Phải\nTrái',leftItems:'Left\nRight',solution:'2 1'}
+  ];
+  for(const item of structuredCases){
+   stage='author '+item.type;
+   const f=p.getByRole('form',{name:item.form,exact:true});
+   await f.getByRole('combobox',{name:'Nội dung nguồn'}).selectOption(publicationId);
+   await f.getByLabel('Mã câu hỏi').fill('browser-'+item.type+'-'+stamp);
+   await f.getByLabel('Câu hỏi',{exact:true}).fill(item.prompt);
+   if(item.leftItems)await f.getByLabel('Vế trái',{exact:false}).fill(item.leftItems);
+   await f.locator('textarea[name=items]').fill(item.items);
+   await f.getByLabel('Chỉ số đáp án').fill(item.solution);
+   await f.getByRole('button',{name:'Tạo câu hỏi nháp'}).click();
+   await p.locator('article').filter({has:p.getByRole('heading',{name:item.prompt,exact:true})}).getByText('Chờ duyệt',{exact:false}).waitFor();
+  }
   await authorBrowser.ctx.close();
   stage='review and publish';
   const reviewerBrowser=await login(reviewer),r=reviewerBrowser.page;
@@ -100,11 +117,22 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await qcard.getByRole('button',{name:'Duyệt câu hỏi'}).click();
   await qcard.getByText('Đã duyệt',{exact:false}).waitFor();
   const [{id:questionId}]=await admin`select id from private.exercise_versions where code=${'browser-question-'+stamp}`;
+  const structuredIds=[];
+  for(const item of structuredCases){
+   stage='review '+item.type;
+   const q=r.locator('article').filter({has:r.getByRole('heading',{name:item.prompt,exact:true})});
+   await q.getByLabel('Ghi chú').fill('Synthetic independent review');
+   await q.getByRole('button',{name:'Duyệt câu hỏi'}).click();
+   await q.getByText('Đã duyệt',{exact:false}).waitFor();
+   const [{id}]=await admin`select id from private.exercise_versions where code=${'browser-'+item.type+'-'+stamp}`;
+   structuredIds.push(id);
+  }
   const mf=r.getByRole('form',{name:'Tạo nhiệm vụ'});
   const newTitle='Browser mission '+stamp;
   await mf.getByLabel('Mã nhiệm vụ').fill('browser-mission-'+stamp);
   await mf.getByLabel('Tên nhiệm vụ').fill(newTitle);
   await mf.getByRole('combobox',{name:'Bước 1',exact:true}).selectOption(questionId);
+  for(let i=0;i<structuredIds.length;i++)await mf.getByRole('combobox',{name:'Bước '+(i+2),exact:true}).selectOption(structuredIds[i]);
   await mf.getByRole('button',{name:'Phát hành nhiệm vụ'}).click();
   const missionCard=r.locator('article').filter({has:r.getByRole('heading',{name:newTitle,exact:true})});
   await missionCard.getByText('Khả dụng',{exact:false}).waitFor();
@@ -117,8 +145,32 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await vp.getByText('Điền một chỗ trống',{exact:true}).waitFor();
   await vp.getByLabel('Câu trả lời',{exact:true}).fill('At the park.');
   await vp.getByRole('button',{name:'Gửi câu trả lời'}).click();
+  stage='student multiple-answer';
+  await vp.getByRole('heading',{name:structuredCases[0].prompt,exact:true}).waitFor();
+  await vp.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+  assert.ok(!(await vp.content()).includes('correctOptionIds'));
+  await vp.getByRole('checkbox',{name:'Left',exact:true}).check();
+  await vp.getByRole('checkbox',{name:'Right',exact:true}).check();
+  await vp.getByRole('button',{name:'Gửi câu trả lời'}).click();
+  stage='student sentence-order';
+  await vp.getByRole('heading',{name:structuredCases[1].prompt,exact:true}).waitFor();
+  await vp.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+  assert.ok(!(await vp.content()).includes('correctOrder'));
+  await vp.getByRole('combobox',{name:'Vị trí 1',exact:true}).selectOption('item-2');
+  await vp.getByRole('combobox',{name:'Vị trí 2',exact:true}).selectOption('item-1');
+  await vp.getByRole('button',{name:'Gửi câu trả lời'}).click();
+  stage='student matching';
+  await vp.getByRole('heading',{name:structuredCases[2].prompt,exact:true}).waitFor();
+  await vp.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+  assert.ok(!(await vp.content()).includes('correctMatches'));
+  await vp.getByRole('combobox',{name:'Left',exact:true}).selectOption('item-2');
+  await vp.getByRole('combobox',{name:'Right',exact:true}).selectOption('item-1');
+  await vp.getByRole('button',{name:'Gửi câu trả lời'}).click();
   await vp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
   await vp.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+  const variantId=vp.url().split('/').at(-1);
+  const [variantCounts]=await admin`select (select count(*)::int from private.exercise_attempts where session_id=${variantId}) as attempts,(select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${variantId}) as evidence,(select count(*)::int from private.mission_rewards where session_id=${variantId}) as rewards`;
+  assert.deepEqual(variantCounts,{attempts:4,evidence:4,rewards:1});
   await variantBrowser.ctx.close();
   stage='retire exercise';
   await qcard.getByLabel('Lý do thu hồi').fill('Synthetic retirement');

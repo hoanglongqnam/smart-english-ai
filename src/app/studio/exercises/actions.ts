@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation';
 import {studioEnabled,studioErrorCode,executeExerciseStudioCommand} from '@/modules/studio/server';
 import {parseExercise} from '@/modules/exercises/renderer-contract.mjs';
+import {isStructured,structuredKeyField,validateVector} from '@/modules/exercises/structured-contract.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code=/^[a-z0-9][a-z0-9-]{1,79}$/;
 function fields(form:FormData,keys:string[]){
@@ -25,6 +26,16 @@ export async function exerciseAction(form:FormData){
    const taskKind=op==='boolean'?'true-false':v.taskKind;
    const exercise=parseExercise({id:v.code,version:version(v.version),type,prompt:v.prompt,options,...(taskKind?{taskKind}:{})});
    const answerKey=op!=='short'?{exerciseId:exercise.id,version:exercise.version,type,correctOptionId:v.correct}:{exerciseId:exercise.id,version:exercise.version,type,acceptedAnswers:v.answers.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
+  }else if(isStructured(op)){
+   const v=fields(form,['publicationId','code','version','prompt','items','solution',...(op==='matching'?['leftItems']:[])]);
+   if(!uuid.test(v.publicationId)||!code.test(v.code))throw new TypeError('invalid binding');
+   const lines=(value:string,prefix:string)=>value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((label,i)=>({id:prefix+'-'+(i+1),label}));
+   const options=lines(v.items,'item');
+   const exercise=parseExercise({id:v.code,version:version(v.version),type:op,prompt:v.prompt,options,...(op==='matching'?{leftItems:lines(v.leftItems,'left')}:{})});
+   if(!/^\s*[1-6](?:\s+[1-6])*\s*$/.test(v.solution))throw new TypeError('invalid indices');
+   const vector=validateVector(exercise,v.solution.trim().split(/\s+/).map(x=>'item-'+x));
+   const answerKey={exerciseId:exercise.id,version:exercise.version,type:op,[structuredKeyField(op)]:vector};
    await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
   }else if(op==='review'||op==='retire'){
    const v=fields(form,op==='review'?['exerciseId','decision','note']:['exerciseId','note']);

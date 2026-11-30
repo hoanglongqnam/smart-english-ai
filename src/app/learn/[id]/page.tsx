@@ -1,3 +1,5 @@
+import StructuredResponse from '@/modules/exercises/structured-response';
+import {isStructured} from '@/modules/exercises/structured-contract.mjs';
 import {TASK_KINDS} from '@/modules/exercises/task-kinds.mjs';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
@@ -20,8 +22,8 @@ export default async function Mission({params,searchParams}:{params:Promise<{id:
  state.exercise&&<section><div className="tile"><h2>Đọc tình huống</h2><p className="studio-passage">{state.passage}</p>{state.exercise.taskKind&&<p className="eyebrow">{TASK_KINDS[state.exercise.taskKind].label}</p>}<h2>{state.exercise.prompt}</h2>
  <form action={answerAction}>
  <input type="hidden" name="sessionId" value={id}/><input type="hidden" name="expectedRevision" value={state.revision}/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
- {state.exercise.type==='single-choice'?<fieldset><legend>Chọn một đáp án</legend>{state.exercise.options.map(o=><label className="choice" key={o.id}><input type="radio" name="response" value={o.id} required/>{o.label}</label>)}</fieldset>:
+ {isStructured(state.exercise.type)?<StructuredResponse key={state.exercise.id+':'+state.revision} exercise={state.exercise}/>:<>{state.exercise.type==='single-choice'?<fieldset><legend>Chọn một đáp án</legend>{state.exercise.options.map(o=><label className="choice" key={o.id}><input type="radio" name="response" value={o.id} required/>{o.label}</label>)}</fieldset>:
  <label>Câu trả lời<input name="response" required maxLength={500} autoComplete="off"/></label>}
- <button>Gửi câu trả lời</button></form></div></section>}
+ <button>Gửi câu trả lời</button></>}</form></div></section>}
  <Link href="/learn">Về danh sách nhiệm vụ</Link></main>
 }

@@ -27,3 +27,6 @@ Old repo hoanglongqnam/tearus-english, main 933b34d7810bee2a467b3927d9ce5b69482d
 | fill-in-speaking | speech/rubric | Batch 04 |
 
 New optional taskKind describes pedagogy, not a new scoring algorithm; old immutable envelopes remain valid. First group reuses exact single-choice or reviewed text alternatives. No new proficiency claims or fixed vocabulary. Multiple blanks, choice sets, ordered tokens, pairs need separate typed response schemas and exact idempotency contracts. Do not overload current response with ad-hoc delimiters. Grammar explanations require reviewed concept/error rules; no inferred misconception from one wrong answer. 
+
+## Structured interaction contract (candidate)
+Multiple-answer uses correctOptionIds and compares exact set; sentence-order uses correctOrder and compares full order; matching uses leftItems and correctMatches indexed by the immutable leftItems order, one-to-one. Public envelope excludes key. Learner response is a JSON array of option IDs serialized into existing bounded response text; server parses and validates by the published interaction; maximum six IDs of at most 24 characters fits 500-char transport. No partial-credit/CEFR inference. Authoring and learner UI initially use native controls, not drag/drop. Existing single-choice and short-answer preserved. 
