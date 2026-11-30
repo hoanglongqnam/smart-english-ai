@@ -6,7 +6,7 @@ const positive=x=>Number.isSafeInteger(x)&&x>0;
 const validId=x=>typeof x==='string'&&/^[a-z0-9.-]+$/i.test(x);
 const allowed='hoanglongqnam/smart-english-ai';
 export function validateState(s){
- if(!s||s.schemaVersion!==1||s.repository!==allowed||s.branch!=='feat/learning-slice-batch-01'||s.pullRequest!==6||s.mode!=='lab-only'||!['01','02'].includes(s.batch)||s.maxFixes!==3||!Array.isArray(s.completed)||!Array.isArray(s.queue)||!s.active||!validId(s.active.id)||s.active.status!=='candidate'||!Number.isInteger(s.active.fixes)||s.active.fixes<0||s.active.fixes>3)throw new TypeError('invalid development state');
+ if(!s||s.schemaVersion!==1||s.repository!==allowed||s.branch!=='feat/learning-slice-batch-01'||s.pullRequest!==6||s.mode!=='lab-only'||!['01','02','03'].includes(s.batch)||s.maxFixes!==3||!Array.isArray(s.completed)||!Array.isArray(s.queue)||!s.active||!validId(s.active.id)||s.active.status!=='candidate'||!Number.isInteger(s.active.fixes)||s.active.fixes<0||s.active.fixes>3)throw new TypeError('invalid development state');
  if(s.completed.some(x=>!validId(x.id)||!shaPattern.test(x.sha)||!positive(x.ciRunId)||x.gate!=='PASS_LAB')||s.queue.some(x=>!validId(x.id)||typeof x.scope!=='string'||!x.scope.trim()||(Object.hasOwn(x,'manualGate')&&x.manualGate!==true)))throw new TypeError('invalid checkpoint');
  const ids=[...s.completed.map(x=>x.id),s.active.id,...s.queue.map(x=>x.id)];
  if(new Set(ids).size!==ids.length)throw new TypeError('duplicate checkpoint');

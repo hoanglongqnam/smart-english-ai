@@ -3,7 +3,7 @@
   "repository": "hoanglongqnam/smart-english-ai",
   "branch": "feat/learning-slice-batch-01",
   "pullRequest": 6,
-  "batch": "02",
+  "batch": "03",
   "mode": "lab-only",
   "maxFixes": 3,
   "completed": [
@@ -72,17 +72,67 @@
       "sha": "d4f4c606744f797ac1e46729d24a266e5bc1861a",
       "ciRunId": 46459470481,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "05E.integration-review",
+      "sha": "eb411e736f7024fc51bf254e8427fec2162c096a",
+      "ciRunId": 46462097959,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "05E.integration-review",
+    "id": "06A.world-foundation-contract",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
     {
-      "id": "02.closeout",
-      "scope": "Manual Batch 02 technical and human closeout; no Batch 03 or release without owner approval.",
+      "id": "06A.three-provider",
+      "scope": "Audit and pin compatible Three.js/R3F and types with npm-generated lockfile; implement lazy actual WebGL renderer and loss/disposal handling; browser and 2D fallback tests, feature flag off by default."
+    },
+    {
+      "id": "06B.hoi-an-world",
+      "scope": "Original licensed low-poly synthetic Hoi An-inspired scene with bounded asset manifest and byte budget; no map or geography accuracy claim."
+    },
+    {
+      "id": "06C.navigation-npc",
+      "scope": "Accessible keyboard, touch, camera and deterministic NPC interaction; no independent learning score or reward."
+    },
+    {
+      "id": "06D.mission-equivalence",
+      "scope": "Bind authenticated existing Mission Engine in 2D and 3D; identical prompts, actions, progress and immutable evidence; browser and concurrency regression."
+    },
+    {
+      "id": "06E.mobile-performance",
+      "scope": "Target-device benchmark of actual lazy renderer, scene bytes, context loss, responsiveness and 2D fallback; no desktop-only PASS for phone budget."
+    },
+    {
+      "id": "07A.reading-vocabulary",
+      "scope": "Reviewed original reading/vocabulary activities and skill-specific rubrics using shared engine."
+    },
+    {
+      "id": "07B.listening",
+      "scope": "Authorized original audio and accessible transcript, independent vs supported evidence; no external AI provider required."
+    },
+    {
+      "id": "07C.writing",
+      "scope": "Original writing tasks and explicit rubrics, draft feedback boundary; no unsupported automatic proficiency scoring."
+    },
+    {
+      "id": "07D.speaking",
+      "scope": "Speaking rubric and privacy-safe local/consented practice contract; real speech/AI provider deferred to Phase 08."
+    },
+    {
+      "id": "07E.learning-integration",
+      "scope": "Trusted catalog/clearance assembly, adaptive planner, FSRS learner review, ownership and API performance; IPS remains experimental and not a score."
+    },
+    {
+      "id": "07F.integration-review",
+      "scope": "Integrated lab regression, 2D equivalence, accessibility, performance, security and pedagogy review evidence; preserve human gates."
+    },
+    {
+      "id": "03.closeout",
+      "scope": "Manual Batch 03 closeout; no Batch 04 or hosted release without Owner GO.",
       "manualGate": true
     }
   ],
