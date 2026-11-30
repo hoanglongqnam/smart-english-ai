@@ -39,6 +39,9 @@ jobs:
           path: package-lock.json
           retention-days: 7
           if-no-files-found: error
+      - name: Transfer public lockfile candidate for review
+        if: ${{ !hashFiles('package-lock.json') || github.event_name == 'pull_request' }}
+        run: node scripts/export-lockfile.mjs
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
@@ -74,11 +77,11 @@ jobs:
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
-          npx --no-install supabase start > /tmp/supabase-start.log 2>&1
+          npx --no-install supabase start > /tmp/supabase-start.log 2>&1 || { tail -n 60 /tmp/supabase-start.log; exit 1; }
       - name: Fresh replay and pgTAP
         run: |
           npx --no-install supabase db reset --help
-          npx --no-install supabase db reset --local
+          npx --no-install supabase db reset
           npx --no-install supabase test db --help
           npx --no-install supabase test db
       - name: Auth and REST boundary
@@ -105,6 +108,6 @@ jobs:
           test "$APP" = success
           test "$DATABASE" = success
           test -f package-lock.json
-          test -f supabase/config.toml
+          test -f supabase/config.jsonc
           git ls-files 'supabase/migrations/*.sql' | grep -q .
           echo 'Foundation gate only; hosted migration requires separate approval.'
