@@ -14,7 +14,7 @@ class RendererBoundary extends Component<{children:ReactNode;onFailure:()=>void}
  render(){return this.state.failed?null:this.props.children;}
 }
 
-export default function WorldLab(){
+export default function WorldLab({missionPreview=false}:{missionPreview?:boolean}){
  const [interaction,dispatch]=useReducer(transitionWorld,undefined,initialWorldInteraction);
  const location=interaction.locationId;
  const guide=worldGuide(interaction);
@@ -38,16 +38,16 @@ export default function WorldLab(){
    else{setMode('2d');setNotice('3D không khả dụng hoặc đang bật giảm chuyển động. Tiếp tục dùng 2D.');}
   }catch{setMode('2d');setNotice('Không thể khởi tạo WebGL2. Tiếp tục dùng 2D.');}
  }
- return <section className="tile" aria-label="Bản thử nghiệm điều hướng">
+ return <section className="tile" aria-label={missionPreview?"Không gian minh họa nhiệm vụ":"Bản thử nghiệm điều hướng"} data-world-purpose={missionPreview?"mission-preview":"navigation-lab"}>
   <h2>Khám phá ở chế độ {mode.toUpperCase()}</h2>
-  <p>Không gian minh họa tổng hợp, không phải bản đồ địa lý chính xác. Chưa kết nối nhiệm vụ hay kết quả học tập.</p>
+  <p>{missionPreview?'Không gian minh họa tùy chọn, không phải dữ kiện để trả lời. Bài tập, tiến độ và kết quả không thay đổi khi chuyển 2D/3D.':'Không gian minh họa tổng hợp, không phải bản đồ địa lý chính xác. Chưa kết nối nhiệm vụ hay kết quả học tập.'}</p>
   <p role="status" aria-live="polite">Vị trí hiện tại: <strong>{current.label}</strong></p>
   <ul>{current.neighbors.map(id=>{const next=world.locations.find(l=>l.id===id)!;return <li key={id}><button type="button" onClick={()=>dispatch({type:'move',destinationId:id})}>{next.label}</button></li>})}</ul>
   <button type="button" onClick={()=>dispatch({type:'reset'})}>Về điểm bắt đầu</button>
   {mode==='2d'?<button type="button" onClick={enable3D}>Thử chế độ 3D</button>:<button type="button" onClick={()=>{setMode('2d');setNotice('Đang dùng chế độ 2D.');}}>Dùng chế độ 2D</button>}
   <p role="status">{notice}</p>
   <fieldset><legend>Góc nhìn 3D (không ảnh hưởng bài học)</legend><button type="button" aria-pressed={interaction.camera==='overview'} onClick={()=>dispatch({type:'camera',preset:'overview'})}>Toàn cảnh</button> <button type="button" aria-pressed={interaction.camera==='street'} onClick={()=>dispatch({type:'camera',preset:'street'})}>Góc phố</button></fieldset>
-  <section aria-label="Hội thoại thử nghiệm"><h3>{guide.name}</h3><p>Hội thoại mẫu, không chấm điểm.</p>{interaction.dialogue==='closed'?<button type="button" onClick={()=>dispatch({type:'talk'})}>Trò chuyện</button>:<><p role="status" lang="en">{guide.line}</p>{interaction.dialogue==='greeting'&&<button type="button" onClick={()=>dispatch({type:'directions'})}>Ask for directions / Hỏi đường</button>} <button type="button" onClick={()=>dispatch({type:'close'})}>Kết thúc trò chuyện</button></>}</section>
+  {!missionPreview&&<section aria-label="Hội thoại thử nghiệm"><h3>{guide.name}</h3><p>Hội thoại mẫu, không chấm điểm.</p>{interaction.dialogue==='closed'?<button type="button" onClick={()=>dispatch({type:'talk'})}>Trò chuyện</button>:<><p role="status" lang="en">{guide.line}</p>{interaction.dialogue==='greeting'&&<button type="button" onClick={()=>dispatch({type:'directions'})}>Ask for directions / Hỏi đường</button>} <button type="button" onClick={()=>dispatch({type:'close'})}>Kết thúc trò chuyện</button></>}</section>}
   {mode==='3d'&&<RendererBoundary key={attempt} onFailure={fallback}><WorldScene locations={world.locations} currentId={location} interaction={interaction} onLost={fallback}/></RendererBoundary>}
  </section>;
 }
