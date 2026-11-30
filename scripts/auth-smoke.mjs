@@ -35,7 +35,7 @@ const gardenClaim=await req('/rest/v1/rpc/garden_checkin',{method:'POST',body:{}
 assert.equal(gardenClaim.status,200);assert.equal(gardenClaim.data.dew,20);
 const gardenB=await req('/rest/v1/rpc/garden_status',{method:'POST',body:{},token:b.token});
 assert.equal(gardenB.status,200);assert.equal(gardenB.data.dew,0,'garden rewards isolated');
-const directWords=await req('/rest/v1/garden_words?select=*',{token:a.token});
+const directWords=await req('/rest/v1/vocabulary_entries?select=*',{token:a.token});
 assert.ok(directWords.status>=400,'private word bank denied');
 const refresh=await req('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:a.refresh}});assert.equal(refresh.status,200,'refresh');
 const logout=await req('/auth/v1/logout?scope=local',{method:'POST',token:refresh.data.access_token});assert.ok(logout.status>=200&&logout.status<300,'logout');

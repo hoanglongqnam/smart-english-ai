@@ -1,18 +1,18 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(20);
-select has_table('private','garden_words','vocabulary bank');
-select ok(not has_table_privilege('authenticated','private.garden_words','SELECT'),'no answer bank read');
-select ok(not has_table_privilege('authenticated','private.garden_progress','UPDATE'),'no direct reward mutation');
+select plan(31);
+select has_table('private','vocabulary_entries','vocabulary bank');
+select ok(not has_table_privilege('authenticated','private.vocabulary_entries','SELECT'),'no answer bank read');
+select ok(not has_table_privilege('authenticated','private.reward_ledger','UPDATE'),'no direct reward mutation');
 select ok(not has_function_privilege('anon','public.garden_start(text)','EXECUTE'),'anon cannot start');
 select ok(not has_function_privilege('authenticated','garden_api.snapshot(uuid,date)','EXECUTE'),'no arbitrary user snapshot');
 select ok((select not prosecdef from pg_proc where oid='public.garden_answer(uuid,integer,integer)'::regprocedure),'public wrapper invoker only');
 insert into auth.users(id,email) values ('20000000-0000-4000-8000-000000000001','garden-a@example.invalid'),('20000000-0000-4000-8000-000000000002','garden-b@example.invalid');
 insert into public.profiles(user_id) values ('20000000-0000-4000-8000-000000000001'),('20000000-0000-4000-8000-000000000002');
-insert into private.garden_words(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
+insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
  select 'fixture-'||n,'meaning-'||n,'noun','Pre-A1','Synthetic sentence.','Synthetic local test only','approved','20000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002','Test fixture only' from generate_series(1,6) n;
-insert into private.garden_words(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label) values('draft','draft meaning','noun','Pre-A1','Draft only.','Synthetic');
+insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label) values('draft','draft meaning','noun','Pre-A1','Draft only.','Synthetic');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000001',true);
 select is((public.garden_status()->>'wateredDays')::int,0,'new tree starts empty');
@@ -32,5 +32,16 @@ select is((public.garden_answer((public.garden_status()->'session'->>'id')::uuid
 select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000002',true);
 select is((public.garden_status()->>'dew')::int,0,'other learner isolated');
 reset role;
+select is((select count(*)::int from private.fsrs_review_logs),5,'shared review log once per answered word');
+select is((select count(*)::int from private.fsrs_cards),5,'one shared memory card per word');
+select is((select count(*)::int from private.reward_ledger where reward_kind='garden_growth'),1,'one completion reward ledger entry');
+select is((select count(*)::int from private.reward_ledger where reward_kind='dew'),1,'one check-in ledger entry');
+select is((select interval_days from private.fsrs_transition(null,null,0,1)),1,'FSRS first Again interval');
+select is((select interval_days from private.fsrs_transition(null,null,0,3)),2,'FSRS first Good interval at 90 percent retention');
+select ok((select stability from private.fsrs_transition(2.3065,2.11810397,2,3))>2.3065,'successful recall increases stability');
+select ok((select stability from private.fsrs_transition(2.3065,2.11810397,2,1))<2.3065,'forgotten word reduces stability');
+select ok(not has_function_privilege('authenticated','private.reward_grant(uuid,text,text,text,integer)','EXECUTE'),'client cannot mint reward');
+select ok(not has_function_privilege('authenticated','private.fsrs_record_review(uuid,uuid,uuid,smallint,date,integer)','EXECUTE'),'client cannot forge FSRS rating');
+select ok(not has_table_privilege('authenticated','private.fsrs_review_logs','INSERT'),'no forged review log');
 select * from finish();
 rollback;
