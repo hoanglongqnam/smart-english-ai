@@ -7,3 +7,6 @@ Cloud dashboard created public.rls_auto_enable() returning event_trigger, SECURI
 Redeployment dpl_DY5zJ43zHvAJrFMm8GnwbnrXRHAw from main 24f45b1 READY, production domain smart-english-ai-sigma.vercel.app; publishable key/URL and SITE_URL configured in Vercel; login flags OFF. Local Auth tested; actual Google OAuth, actual authenticated browser flow, runtime smoke and region latency remain pending. Function region iad1 vs DB Seoul requires benchmark and region alignment before pilot. No learner registration enabled in app; verify Supabase signup settings separately before pilot.
 ## Release gate
 HOLD merge until CI passes. After merge apply only the platform ACL script to new project, verify grants + event trigger, compare migration filenames/history. No cloud seed, no real students, no old app changes. No claim of Google OAuth live.
+
+## CI correction
+Run 46401895969: app and contracts PASS, foundation pgTAP 16/16 PASS. Platform test stopped before assertions because the pg_prove container does not mount sibling supabase/platform files; psql \\ir could not resolve the patch. Commit a self-contained generated test with the exact platform SQL embedded twice. Regenerate with `node scripts/generate-platform-rls-test.mjs`; contract test enforces byte equality and both invocations. No assertions removed. Keep Cloud unchanged until new CI passes.
