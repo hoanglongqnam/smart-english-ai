@@ -80,23 +80,11 @@ jobs:
           git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
-      - name: Prepare Studio gateway migration candidate (isolated CI)
+      - name: Verify committed Studio gateway migration
         run: |
-          if ! compgen -G 'supabase/migrations/*_studio_gateway.sql' >/dev/null; then
-            npx --no-install supabase migration new --help
-            npx --no-install supabase migration new studio_gateway
-            file=$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' -print -quit)
-            test -n "$file"
-            cp supabase/drafts/studio_gateway.sql "$file"
-          fi
-          file=$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' -print -quit)
-          cmp supabase/drafts/studio_gateway.sql "$file"
-      - name: Export Studio gateway candidate
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: candidate-studio-gateway
-          path: supabase/migrations/*_studio_gateway.sql
-          if-no-files-found: error
+          git ls-files --error-unmatch supabase/migrations/20261130113923_studio_gateway.sql
+          test "$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' | wc -l)" -eq 1
+          cmp supabase/drafts/studio_gateway.sql supabase/migrations/20261130113923_studio_gateway.sql
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -144,5 +132,6 @@ jobs:
           git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
           test ! -e supabase/migrations/20261130111628_publication_lifecycle.sql
-          git ls-files 'supabase/migrations/*_studio_gateway.sql' | grep -q .
+          git ls-files --error-unmatch supabase/migrations/20261130113923_studio_gateway.sql
+          cmp supabase/drafts/studio_gateway.sql supabase/migrations/20261130113923_studio_gateway.sql
           echo 'Batch 01 candidate gate; phase acceptance and hosted migration require separate review.'

@@ -19,6 +19,10 @@ select ok(not has_table_privilege('smart_english_studio_gateway','private.conten
 select ok(not has_function_privilege('smart_english_studio_gateway','private.studio_publish(uuid,uuid)','EXECUTE'),'gateway cannot call operator directly');
 -- Test-only pgTAP access; rolled back with fixtures.
 grant usage on schema extensions to smart_english_studio_gateway;
+-- Supabase PG17 migration/test owner is not a superuser. Role creation grants
+-- ADMIN but not SET membership by default. This membership is test-only;
+-- the enclosing rollback removes it, without changing the hosted gateway ACL.
+grant smart_english_studio_gateway to current_user with set true;
 set local role smart_english_studio_gateway;
 select is(private.studio_gateway_call('30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','{"action":"list"}'::jsonb)->>'role','admin','valid staff session');
 select throws_ok($$select private.studio_gateway_call('30000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000002','{"action":"list"}'::jsonb)$$,'42501',null,'session bound to user');
