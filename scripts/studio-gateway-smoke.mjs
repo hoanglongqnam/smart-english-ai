@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import postgres from 'postgres';
+import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 const st=JSON.parse(execFileSync('npx',['--no-install','supabase','status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const api=st.API_URL??st.api_url,key=st.PUBLISHABLE_KEY??st.ANON_KEY??st.publishable_key??st.anon_key;
 const dbUrl=new URL(st.DB_URL??st.db_url);
 assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
 assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));
 const admin=postgres(dbUrl.toString(),{ssl:false,prepare:false,max:1});
-let gateway;
+let gateway,learning;
 const stamp=crypto.randomUUID().replaceAll('-','').slice(0,16);
 async function req(path,{method='GET',token,body}={}){
  const res=await fetch(api+path,{method,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -23,8 +24,8 @@ async function account(name){
  return {id:claims.sub,session:claims.session_id,token};
 }
 try{
- const author=await account('author'),reviewer=await account('reviewer'),learner=await account('learner'),other=await account('other');
- await admin`insert into private.user_roles(user_id,role) values(${author.id},'editor'),(${reviewer.id},'admin'),(${other.id},'editor'),(${learner.id},'student')`;
+ const author=await account('author'),reviewer=await account('reviewer'),learner=await account('learner'),other=await account('other'),peer=await account('peer');
+ await admin`insert into private.user_roles(user_id,role) values(${author.id},'editor'),(${reviewer.id},'admin'),(${other.id},'editor'),(${learner.id},'student'),(${peer.id},'student')`;
  const [{id:source}]=await admin`insert into private.content_sources(source_code,title,source_kind,source_version,rights_status,rights_evidence) values(${'source-'+stamp},'Synthetic original','original','1','approved','Local test only') returning id`;
  const [{id:curriculum}]=await admin`insert into private.curricula(code,version,grade,title,source_id) values(${'curriculum-'+stamp},1,6,'Synthetic directions',${source}) returning id`;
  const [{id:unit}]=await admin`insert into private.units(curriculum_id,code,position,title) values(${curriculum},'directions',1,'Directions') returning id`;
@@ -63,7 +64,93 @@ try{
  const [{n}]=await admin`select count(*)::int as n from public.content_publications where revision_id=${revisionId}`;assert.equal(n,1);
  const path='/rest/v1/content_publications?select=revision_id,title,body&revision_id=eq.'+revisionId;
  let visible=await req(path,{token:learner.token});assert.equal(visible.status,200);assert.equal(visible.data.length,1);
+
+ // Phase 03/04: original synthetic exercises attached to the reviewed publication.
+ // Operator fixture only: no claim that exercise-level editorial tooling is complete.
+ const first={id:'choice-'+stamp,version:1,type:'single-choice',prompt:'Which way at the park?',options:[{id:'turn-left',label:'Left'},{id:'turn-right',label:'Right'}]};
+ const second={id:'short-'+stamp,version:1,type:'short-answer',prompt:'Write the first direction.',options:[]};
+ const firstKey={exerciseId:first.id,version:1,type:first.type,correctOptionId:'turn-left'};
+ const secondKey={exerciseId:second.id,version:1,type:second.type,acceptedAnswers:['Go straight.']};
+ async function exercise(envelope,answer){
+  const [{id}]=await admin`insert into private.exercise_versions(code,version,publication_id,envelope) values(${envelope.id},1,${revisionId},${JSON.stringify(envelope)}::text::jsonb) returning id`;
+  await admin`insert into private.exercise_answer_keys(exercise_id,answer_key) values(${id},${JSON.stringify(answer)}::text::jsonb)`;
+  return id;
+ }
+ const firstId=await exercise(first,firstKey),secondId=await exercise(second,secondKey);
+ const [{id:mission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids) values(${'mission-'+stamp},1,'Explore Hoi An - synthetic directions',array[${firstId}::uuid,${secondId}::uuid]) returning id`;
+ const learningPassword=crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
+ await admin.unsafe("create role smart_english_learning_login login nosuperuser nocreatedb nocreaterole noreplication nobypassrls password '"+learningPassword+"'");
+ await admin`grant smart_english_learning_gateway to smart_english_learning_login`;
+ const learningUrl=new URL(dbUrl);learningUrl.username='smart_english_learning_login';learningUrl.password=learningPassword;
+ learning=postgres(learningUrl.toString(),{ssl:false,prepare:false,max:8});
+ const denied=e=>e.code==='42501',conflict=e=>e.code==='55000';
+ async function list(user){const [{result}]=await learning`select private.learning_list(${user.id}::uuid,${user.session}::uuid) as result`;return result}
+ async function start(user){const [{result}]=await learning`select private.learning_start(${user.id}::uuid,${user.session}::uuid,${mission}::uuid) as result`;return result}
+ async function state(user,sessionId){const [{result}]=await learning`select private.learning_state(${user.id}::uuid,${user.session}::uuid,${sessionId}::uuid) as result`;return result}
+ async function prepare(a,x){const [{result}]=await learning`select private.learning_prepare(${a.userId}::uuid,${a.sessionId}::uuid,${x.sessionId}::uuid,${x.expectedRevision}::integer,${x.idempotencyKey}::uuid,${x.response}::text) as result`;return result}
+ async function commit(a,x,s){const [{result}]=await learning`select private.learning_commit(${a.userId}::uuid,${a.sessionId}::uuid,${x.sessionId}::uuid,${x.expectedRevision}::integer,${x.idempotencyKey}::uuid,${x.response}::text,${s.exerciseId}::uuid,${s.correct}::boolean,${s.modelVersion}::text) as result`;return result}
+ // Auth provider verifies the token before trusted actor binding, not a client-supplied ID.
+ const service=user=>createAttemptService({verifySession:async()=>{
+  const verified=await req('/auth/v1/user',{token:user.token});
+  if(verified.status!==200||verified.data.id!==user.id||verified.data.is_anonymous!==false)return null;
+  return {userId:user.id,sessionId:user.session,isAnonymous:false};
+ },prepare,commit});
+ const submit=service(learner),peerSubmit=service(peer);
+ await assert.rejects(learning`select * from private.exercise_answer_keys`,denied);
+ await assert.rejects(learning`select private.studio_gateway_call(${author.id}::uuid,${author.session}::uuid,'{"action":"list"}'::jsonb)`,denied);
+ await assert.rejects(gateway`select private.learning_list(${learner.id}::uuid,${learner.session}::uuid)`,denied);
+ await assert.rejects(list(author),denied);
+ const initial=await list(learner);assert.ok(initial.some(m=>m.id===mission&&m.sessionId===null&&m.stepCount===2));
+ const starts=await Promise.all(Array.from({length:8},()=>start(learner)));
+ const sessionId=starts[0];assert.ok(starts.every(x=>x===sessionId));
+ const peerSession=await start(peer);assert.notEqual(peerSession,sessionId);
+ await assert.rejects(state(peer,sessionId),denied);
+ await assert.rejects(state({...learner,session:peer.session},sessionId),denied);
+ const before=await state(learner,sessionId);
+ assert.equal(before.revision,0);assert.equal(before.stepIndex,0);assert.deepEqual(before.exercise,first);
+ assert.equal(Object.hasOwn(before,'answerKey'),false);assert.equal(Object.hasOwn(before,'userId'),false);
+ const attempt={sessionId,expectedRevision:0,idempotencyKey:crypto.randomUUID(),response:'turn-left'};
+ await assert.rejects(peerSubmit(attempt),denied);
+ await assert.rejects(submit({...attempt,correct:true}),TypeError);
+ const retries=await Promise.all(Array.from({length:8},()=>submit(attempt)));
+ assert.ok(retries.every(x=>x.attemptId===retries[0].attemptId&&x.correct===true&&x.revision===1&&!x.completed));
+ assert.ok(retries.every(x=>!Object.hasOwn(x,'answerKey')));
+ await assert.rejects(submit({...attempt,response:'turn-right'}),conflict);
+ await assert.rejects(submit({...attempt,idempotencyKey:crypto.randomUUID()}),conflict);
+ const next=await state(learner,sessionId);
+ assert.equal(next.revision,1);assert.equal(next.stepIndex,1);assert.equal(next.lastCorrect,true);assert.deepEqual(next.exercise,second);
+ // Different keys racing on the same revision: exactly one accepted response.
+ const finalA={sessionId,expectedRevision:1,idempotencyKey:crypto.randomUUID(),response:'Turn right.'};
+ const finalB={...finalA,idempotencyKey:crypto.randomUUID()};
+ const results=await Promise.allSettled([submit(finalA),submit(finalB)]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+ const rejected=results.find(x=>x.status==='rejected');assert.equal(rejected.reason.code,'55000');
+ const winner=results[0].status==='fulfilled'?finalA:finalB;
+ const finalReceipt=results.find(x=>x.status==='fulfilled').value;
+ assert.equal(finalReceipt.correct,false);assert.equal(finalReceipt.completed,true);
+ assert.deepEqual(await submit(winner),finalReceipt);
+ const finished=await state(learner,sessionId);assert.equal(finished.completed,true);assert.equal(finished.stepIndex,2);assert.equal(finished.exercise,null);assert.equal(finished.lastCorrect,false);
+ const [counts]=await admin`select (select count(*)::int from private.exercise_attempts where session_id=${sessionId}) as attempts,
+ (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sessionId}) as evidence,
+ (select count(*)::int from private.mission_rewards where session_id=${sessionId}) as rewards,
+ (select coalesce(sum(points),0)::int from private.mission_rewards where session_id=${sessionId}) as points,
+ (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sessionId} and e.correct) as correct`;
+ assert.deepEqual(counts,{attempts:2,evidence:2,rewards:1,points:1,correct:1});
+ const pending={sessionId:peerSession,expectedRevision:0,idempotencyKey:crypto.randomUUID(),response:'turn-left'};
+ const preparedBeforeWithdrawal=await prepare({userId:peer.id,sessionId:peer.session},pending);
+ assert.equal(preparedBeforeWithdrawal.exerciseId,firstId);
+ console.log('Learning integration: two exercise types, 8 start/attempt retries, revision race, evidence and reward PASS');
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
+ // Revocation between prepare and commit must block the write and safe reads.
+ await assert.rejects(commit({userId:peer.id,sessionId:peer.session},pending,{exerciseId:firstId,correct:true,modelVersion:'deterministic-v1'}),conflict);
+ await assert.rejects(state(peer,peerSession),conflict);
+ await assert.rejects(start(peer),conflict);
+ assert.ok(!(await list(peer)).some(m=>m.id===mission));
+ const [{n:peerAttempts}]=await admin`select count(*)::int as n from private.exercise_attempts where session_id=${peerSession}`;assert.equal(peerAttempts,0);
+ await admin`delete from private.user_roles where user_id=${learner.id} and role='student'`;
+ await assert.rejects(list(learner),denied);
+ console.log('Learning withdrawal between prepare/commit, ownership and role revocation PASS');
+
  visible=await req(path,{token:learner.token});assert.equal(visible.status,200);assert.equal(visible.data.length,0);
  await assert.rejects(call(reviewer,{action:'publish',revisionId}),e=>e.code==='55000');
  await admin`delete from private.user_roles where user_id=${reviewer.id} and role='admin'`;
@@ -71,4 +158,4 @@ try{
  const logout=await req('/auth/v1/logout?scope=local',{method:'POST',token:author.token});assert.ok(logout.status<300);
  await assert.rejects(call(author,{action:'list'}),e=>e.code==='42501');
  console.log('Studio real Auth / restricted login / eight concurrent publishes / withdrawal PASS');
-}finally{if(gateway)await gateway.end({timeout:5});await admin.end({timeout:5});}
+}finally{if(learning)await learning.end({timeout:5});if(gateway)await gateway.end({timeout:5});await admin.end({timeout:5});}

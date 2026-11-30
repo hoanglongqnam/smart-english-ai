@@ -52,6 +52,7 @@ jobs:
           curl -fsS http://127.0.0.1:3000/login | grep -q 'chưa được mở'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/today)" = 307
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/learn)" = 404
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -97,7 +98,7 @@ jobs:
           npx --no-install supabase test db
       - name: Auth and REST boundary
         run: node scripts/auth-smoke.mjs
-      - name: Studio gateway real Auth and concurrent publish
+      - name: Integrated Studio and Learning gateways (real Auth and concurrency)
         run: node scripts/studio-gateway-smoke.mjs
       - name: Stop local stack
         if: always()
