@@ -1,3 +1,4 @@
+import {scoreMultiBlank} from './multi-blank-contract.mjs';
 import {isStructured,scoreStructured} from './structured-contract.mjs';
 // Pure server scoring candidate; do not import into client components.
 // Actual assessment persistence, private answer-key storage and authorization are later gates.
@@ -12,6 +13,8 @@ export function scoreExercise(publicExercise,privateKey,response){
  if(e.type==='single-choice'){
   if(!e.options.some(o=>o.id===privateKey.correctOptionId)||!e.options.some(o=>o.id===response))throw new TypeError('invalid choice');
   correct=response===privateKey.correctOptionId;
+ }else if(e.type==='multi-blank'){
+  correct=scoreMultiBlank(e,privateKey,response,normalize);
  }else if(isStructured(e.type)){
   correct=scoreStructured(e,privateKey,response);
  }else{

@@ -25,7 +25,7 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  <label>Mã câu hỏi<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label>
  <label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label>
  <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
- {kind==='choice'?<>{['A','B','C','D','E','F'].map((letter,i)=><label key={letter}>Lựa chọn {letter}<input name={'option'+letter} required={i<2} maxLength={300}/></label>)}<label htmlFor="correct-option">Đáp án đúng</label><select id="correct-option" name="correct">{['A','B','C','D','E','F'].map(letter=><option key={letter} value={'option-'+letter.toLowerCase()}>{letter}</option>)}</select></>:kind==='boolean'?<><label htmlFor="boolean-correct">Đáp án đúng</label><select id="boolean-correct" name="correct"><option value="true">True</option><option value="false">False</option></select></>:<><p>Với dạng điền từ, đánh dấu đúng một chỗ trống bằng ba dấu gạch dưới (___). Với dạng từ, ghi rõ từ gốc trong câu hỏi.</p><label>Đáp án chấp nhận (mỗi dòng một đáp án)<textarea name="answers" required maxLength={8016} rows={4}/></label></>}
+ {kind==='choice'?<>{['A','B','C','D','E','F'].map((letter,i)=><label key={letter}>Lựa chọn {letter}<input name={'option'+letter} required={i<2} maxLength={300}/></label>)}<label htmlFor="correct-option">Đáp án đúng</label><select id="correct-option" name="correct">{['A','B','C','D','E','F'].map(letter=><option key={letter} value={'option-'+letter.toLowerCase()}>{letter}</option>)}</select></>:kind==='boolean'?<><label htmlFor="boolean-correct">Đáp án đúng</label><select id="boolean-correct" name="correct"><option value="true">True</option><option value="false">False</option></select></>:<><p>Với dạng điền từ, đánh dấu đúng một chỗ trống bằng ba dấu gạch dưới (___). Với dạng từ, ghi rõ từ gốc trong câu hỏi. Với Trios, ghi ba chỗ trống ___ dùng chung một từ. Viết lại câu, nối câu và sửa lỗi sai cần liệt kê các đáp án tương đương đã được kiểm duyệt.</p><label>Đáp án chấp nhận (mỗi dòng một đáp án)<textarea name="answers" required maxLength={8016} rows={4}/></label></>}
  <button>Tạo câu hỏi nháp</button></form>)}
  {data.publications.length>0&&STRUCTURED_TYPES.map(kind=><form key={kind} action={exerciseAction} aria-label={'Tạo '+structuredLabels[kind]}>
  <h3>{structuredLabels[kind]}</h3><input type="hidden" name="operation" value={kind}/>
@@ -38,7 +38,17 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  <p>Nhập 2–6 mục theo thứ tự hiển thị, không để thứ tự đáp án quá dễ đoán. Đánh số từ 1.</p>
  <label>Chỉ số đáp án<input name="solution" required maxLength={32} placeholder={kind==='multiple-answer'?'1 3':'2 1 3'}/></label>
  <p>{kind==='multiple-answer'?'Các số đúng, cách nhau bằng khoảng trắng.':kind==='matching'?'Chỉ số vế phải tương ứng với từng vế trái, theo thứ tự từ trên xuống.':'Thứ tự đúng của toàn bộ mục, cách nhau bằng khoảng trắng.'}</p>
- <button>Tạo câu hỏi nháp</button></form>)}</section>
+ <button>Tạo câu hỏi nháp</button></form>)}
+ {data.publications.length>0&&<form action={exerciseAction} aria-label="Tạo điền nhiều chỗ trống">
+ <h3>Điền nhiều chỗ trống / Open Cloze</h3><input type="hidden" name="operation" value="multi-blank"/>
+ <label htmlFor="multi-blank-publication">Nội dung nguồn</label><select id="multi-blank-publication" name="publicationId" required>{data.publications.map(p=><option key={p.id} value={p.id}>{p.title} · v{p.version}</option>)}</select>
+ <label htmlFor="multi-blank-kind">Dạng bài</label><select id="multi-blank-kind" name="taskKind"><option value="">Điền nhiều chỗ trống</option><option value="open-cloze">Open Cloze</option></select>
+ <label>Mã câu hỏi<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label>
+ <label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label>
+ <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
+ <p>Dùng 2–4 dấu ___ trong câu hoặc đoạn văn theo thứ tự. Mỗi ô có 1–8 đáp án được chấp nhận, mỗi đáp án tối đa 60 ký tự. Mỗi dòng là một đáp án.</p>
+ {[1,2,3,4].map(i=><label key={i}>Đáp án ô {i}<textarea name={'slot'+i} required={i<=2} maxLength={488} rows={3}/></label>)}
+ <button>Tạo câu hỏi nháp</button></form>}</section>
  <section><h2>Hàng đợi câu hỏi</h2><p>Tối đa 100 phiên bản theo quyền truy cập.</p><div className="studio-list">
  {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>{e.exercise.taskKind&&<p>{TASK_KINDS[e.exercise.taskKind]?.label}</p>}
  {e.exercise.options.map(o=><p key={o.id}>{o.label}{e.answerKey.correctOptionId===o.id?' (đúng)':''}</p>)}
@@ -46,6 +56,7 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  {e.answerKey.correctOptionIds&&<p>Đáp án đúng: {e.answerKey.correctOptionIds.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' / ')}</p>}
  {e.answerKey.correctOrder&&<p>Thứ tự đúng: {e.answerKey.correctOrder.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' → ')}</p>}
  {e.answerKey.correctMatches&&<p>Cặp đúng: {e.answerKey.correctMatches.map((id,i)=>(e.exercise.leftItems?.[i]?.label??'')+' → '+(e.exercise.options.find(o=>o.id===id)?.label??'')).join(' / ')}</p>}
+ {e.answerKey.acceptedSlots&&e.answerKey.acceptedSlots.map((answers,i)=><p key={i}>Ô {i+1}: {answers.join(' / ')}</p>)}
  {e.answerKey.acceptedAnswers&&<p className="studio-passage">Đáp án: {e.answerKey.acceptedAnswers.join(' / ')}</p>}
  {data.role==='admin'&&!e.own&&e.status==='draft'&&<form action={exerciseAction}><input type="hidden" name="operation" value="review"/><input type="hidden" name="exerciseId" value={e.id}/><label htmlFor={'review-'+e.id}>Quyết định</label><select id={'review-'+e.id} name="decision"><option value="approve">Phê duyệt</option><option value="reject">Từ chối</option></select><label>Ghi chú<textarea name="note" required maxLength={1000}/></label><button>Duyệt câu hỏi</button></form>}
  {data.role==='admin'&&e.status==='approved'&&<form action={exerciseAction}><input type="hidden" name="operation" value="retire"/><input type="hidden" name="exerciseId" value={e.id}/><label>Lý do thu hồi<textarea name="note" required maxLength={1000}/></label><button>Thu hồi câu hỏi</button></form>}</article>)}</div></section>

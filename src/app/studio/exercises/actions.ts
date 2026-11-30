@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation';
 import {studioEnabled,studioErrorCode,executeExerciseStudioCommand} from '@/modules/studio/server';
 import {parseExercise} from '@/modules/exercises/renderer-contract.mjs';
+import {validateSlotKey} from '@/modules/exercises/multi-blank-contract.mjs';
 import {isStructured,structuredKeyField,validateVector} from '@/modules/exercises/structured-contract.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code=/^[a-z0-9][a-z0-9-]{1,79}$/;
@@ -26,6 +27,17 @@ export async function exerciseAction(form:FormData){
    const taskKind=op==='boolean'?'true-false':v.taskKind;
    const exercise=parseExercise({id:v.code,version:version(v.version),type,prompt:v.prompt,options,...(taskKind?{taskKind}:{})});
    const answerKey=op!=='short'?{exerciseId:exercise.id,version:exercise.version,type,correctOptionId:v.correct}:{exerciseId:exercise.id,version:exercise.version,type,acceptedAnswers:v.answers.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
+  }else if(op==='multi-blank'){
+   const v=fields(form,['publicationId','code','version','prompt','taskKind','slot1','slot2','slot3','slot4']);
+   if(!uuid.test(v.publicationId)||!code.test(v.code))throw new TypeError('invalid binding');
+   const exercise=parseExercise({id:v.code,version:version(v.version),type:op,prompt:v.prompt,options:[],...(v.taskKind?{taskKind:v.taskKind}:{})});
+   const rows=[v.slot1,v.slot2,v.slot3,v.slot4];
+   const count=exercise.prompt.split('___').length-1;
+   if(rows.slice(count).some(x=>x.trim()))throw new TypeError('extra slot key');
+   const acceptedSlots=rows.slice(0,count).map(row=>row.split(/\r?\n/).map(x=>x.trim()).filter(Boolean));
+   const answerKey={exerciseId:exercise.id,version:exercise.version,type:op,acceptedSlots};
+   validateSlotKey(exercise,answerKey);
    await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
   }else if(isStructured(op)){
    const v=fields(form,['publicationId','code','version','prompt','items','solution',...(op==='matching'?['leftItems']:[])]);

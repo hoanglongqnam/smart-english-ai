@@ -1,7 +1,8 @@
+import {validateMultiBlank} from './multi-blank-contract.mjs';
 import {STRUCTURED_TYPES,isStructured,validateStructuredItems} from './structured-contract.mjs';
 import {validateTaskKind} from './task-kinds.mjs';
 // Phase 03 draft: learner-visible exercise envelope. Never contains the answer key.
-export const EXERCISE_TYPES=Object.freeze(['single-choice','short-answer',...STRUCTURED_TYPES]);
+export const EXERCISE_TYPES=Object.freeze(['single-choice','short-answer','multi-blank',...STRUCTURED_TYPES]);
 const code=/^[a-z0-9][a-z0-9-]{1,79}$/;
 const text=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 function exact(v,keys){return v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));}
@@ -17,7 +18,7 @@ export function parseExercise(v){
  }else if(isStructured(v.type)){
   validateStructuredItems(v.options);
   if(v.type==='matching'){validateStructuredItems(v.leftItems);if(v.leftItems.length!==v.options.length)throw new TypeError('mismatched pairs')}
- }else if(v.options.length!==0)throw new TypeError('unexpected options');
+ }else if(v.type==='multi-blank'){validateMultiBlank(v)}else if(v.options.length!==0)throw new TypeError('unexpected options');
  validateTaskKind(v);
  const freezeItems=items=>Object.freeze(items.map(o=>Object.freeze({id:o.id,label:o.label.trim()})));
  return Object.freeze({...v,prompt:v.prompt.trim(),options:freezeItems(v.options),...(v.type==='matching'?{leftItems:freezeItems(v.leftItems)}:{})});

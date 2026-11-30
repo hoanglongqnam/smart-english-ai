@@ -120,10 +120,11 @@ create table private.exercise_versions (
  and ((envelope->>'type'='matching' and jsonb_typeof(envelope->'leftItems') is not distinct from 'array') or (envelope->>'type'<>'matching' and not(envelope ? 'leftItems')))
  and (not(envelope ? 'taskKind') or coalesce(jsonb_typeof(envelope->'taskKind')='string' and
  ((envelope->>'type'='single-choice' and envelope->>'taskKind' in ('true-false','odd-one-out','ipa-pronounced-differently','ipa-stressed-syllable')) or
- (envelope->>'type'='short-answer' and envelope->>'taskKind' in ('fill-in-blank','word-form'))),false))
+ (envelope->>'type'='short-answer' and envelope->>'taskKind' in ('fill-in-blank','word-form','sentence-transformation','sentence-combining','proofreading','trios')) or
+ (envelope->>'type'='multi-blank' and envelope->>'taskKind'='open-cloze')),false))
  and (envelope->>'id') is not distinct from code
  and (envelope->'version') is not distinct from to_jsonb(version)
- and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching'),false)
+ and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching','multi-blank'),false)
  and jsonb_typeof(envelope->'prompt')='string' and jsonb_typeof(envelope->'options')='array')
 );
 create index exercise_versions_publication_idx on private.exercise_versions(publication_id);
@@ -181,7 +182,7 @@ $$;
 -- still require an independent human reviewer; this is not a second scorer.
 create function private.exercise_validate_key(p_exercise uuid) returns void
 language plpgsql security invoker set search_path=pg_catalog as $$
-declare e private.exercise_versions%rowtype; k jsonb; opts jsonb; kind text; items jsonb; field_name text; key_vector jsonb;
+declare e private.exercise_versions%rowtype; k jsonb; opts jsonb; kind text; items jsonb; field_name text; key_vector jsonb; slot_count integer; slot_answers jsonb;
 begin
  select * into strict e from private.exercise_versions where id=p_exercise;
  select answer_key into strict k from private.exercise_answer_keys where exercise_id=p_exercise;
@@ -190,6 +191,8 @@ begin
   raise exception 'invalid true-false options' using errcode='23514'; end if;
  if e.envelope->>'taskKind'='fill-in-blank' and (strpos(e.envelope->>'prompt','____')>0 or cardinality(string_to_array(e.envelope->>'prompt','___'))<>2) then
   raise exception 'one blank required' using errcode='23514'; end if;
+ if e.envelope->>'taskKind'='trios' and (strpos(e.envelope->>'prompt','____')>0 or cardinality(string_to_array(e.envelope->>'prompt','___'))<>4) then
+  raise exception 'three blanks required' using errcode='23514'; end if;
  if char_length(btrim(e.envelope->>'prompt')) not between 1 and 1000
  or char_length(e.envelope->>'prompt')>1000
  or k->>'exerciseId' is distinct from e.code
@@ -238,6 +241,21 @@ begin
       or not exists(select 1 from jsonb_array_elements(opts) o where o->>'id'=v#>>'{}'))
    or (select count(distinct v) from jsonb_array_elements(key_vector) v)<>jsonb_array_length(key_vector)
   then raise exception 'invalid structured key vector' using errcode='23514'; end if;
+ elsif kind='multi-blank' then
+  slot_count:=cardinality(string_to_array(e.envelope->>'prompt','___'))-1;
+  if slot_count not between 2 and 4 or strpos(e.envelope->>'prompt','____')>0 or jsonb_array_length(opts)<>0
+  or not(k ?& array['exerciseId','version','type','acceptedSlots'])
+  or (k-array['exerciseId','version','type','acceptedSlots'])<>'{}'::jsonb
+  or jsonb_typeof(k->'acceptedSlots') is distinct from 'array'
+  then raise exception 'invalid multi-blank key' using errcode='23514'; end if;
+  if jsonb_array_length(k->'acceptedSlots')<>slot_count then raise exception 'slot count mismatch' using errcode='23514'; end if;
+  for slot_answers in select value from jsonb_array_elements(k->'acceptedSlots') loop
+   if jsonb_typeof(slot_answers) is distinct from 'array' then raise exception 'invalid slot alternatives' using errcode='23514'; end if;
+   if jsonb_array_length(slot_answers) not between 1 and 8 or exists(
+     select 1 from jsonb_array_elements(slot_answers) v where jsonb_typeof(v)<>'string'
+      or char_length(btrim(v#>>'{}')) not between 1 and 60 or char_length(v#>>'{}')>60 or (v#>>'{}') ~ '[[:cntrl:]]')
+   then raise exception 'invalid slot alternatives' using errcode='23514'; end if;
+  end loop;
  elsif kind='short-answer' then
   if jsonb_array_length(opts)<>0 or not(k ?& array['exerciseId','version','type','acceptedAnswers'])
   or (k-array['exerciseId','version','type','acceptedAnswers'])<>'{}'::jsonb
