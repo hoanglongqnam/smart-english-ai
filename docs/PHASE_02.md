@@ -1,0 +1,10 @@
+# Phase 02 — Curriculum, CEFR & Content Studio (design candidate)
+Prerequisite: Foundation Cloud acceptance and exact migration replay.
+## First vertical slice
+Community City / asking for and giving directions. New original content only. Target Pre-A1–A2; grade and CEFR independent; descriptors linked to objectives after pedagogical review. No automatic grade→CEFR conversion or IPS threshold. 
+## Data model
+Versioned curriculum (stable code/version, source, grade), units (curriculum FK), objectives (unit FK, skill, original measurable target), CEFR levels (Pre-A1,A1,A2,B1,B2,C1,C2) and descriptor references (level, skill/interaction/mediation, source URI/version, original summary or authorized text). Many-to-many objective_descriptor. Concepts and prerequisite edges with cycle check. Source provenance (source type, rights evidence, license status, attribution), content revisions and review records. Separate published snapshots immutable; draft/review/admin objects private, explicit grants and RLS, client read only published safe payload. Answer keys never public; defer scoring engine to Phase 03. 
+## Studio
+Editor submits draft → validation (schema, required fields, normalized duplicate detection, content/source rights) → independent language/pedagogy and rights review → approval → atomic publish of immutable version; reject/retire supported. Role from private.user_roles, not user metadata. No self-approval, no client direct publish. No public authoring API until restricted server role/transaction contract tested. Review references exact version/hash, modifications invalidate prior approval. No bulk content import until this gate. 
+## Acceptance
+Fresh local migration chain; anon/auth read boundary, cross-role denial, immutable published versions, referential consistency, invalid CEFR/grade rejection, duplicate and unknown-license quarantine, concurrent publish idempotency, no private answer content exposed, rollback. First original demo objectives marked draft until verified against curriculum and CEFR sources. No reused disputed questions. Start with 1 unit and 2–4 objectives, expand only after review. 
