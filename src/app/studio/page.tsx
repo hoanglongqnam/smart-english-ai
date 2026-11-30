@@ -21,7 +21,7 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<{s
   {data.sources.length===0||data.objectives.length===0?<p>Chưa có nguồn hoặc mục tiêu học tập. Cần thiết lập chương trình trước.</p>:
    <form action={studioAction}>
     <input type="hidden" name="operation" value="submit"/>
-    <label>Mã nội dung<input name="itemCode" required pattern="[a-z0-9][a-z0-9-]{1,79}" maxLength={80}/></label>
+    <label>Mã nội dung<input name="itemCode" required pattern={"[a-z0-9][a-z0-9\\-]{1,79}"} maxLength={80}/></label>
     <label>Phiên bản<input name="version" type="number" min={1} max={2147483647} defaultValue={1} required/></label>
     <label>Nguồn<select name="sourceId" required>{data.sources.map(s=><option key={s.id} value={s.id}>{s.title} — {s.rights_status}</option>)}</select></label>
     <label>Mục tiêu học tập<select name="objectiveId" required>{data.objectives.map(o=><option key={o.id} value={o.id}>{o.target_cefr} · {o.skill} · {o.statement}</option>)}</select></label>

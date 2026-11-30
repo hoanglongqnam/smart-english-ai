@@ -98,7 +98,9 @@ jobs:
           npx --no-install supabase test db
       - name: Auth and REST boundary
         run: node scripts/auth-smoke.mjs
-      - name: Integrated Studio and Learning gateways (real Auth and concurrency)
+      - name: Install pinned Chromium browser
+        run: npx --no-install playwright-core install --with-deps chromium
+      - name: Integrated Studio, Learning gateways and authenticated Chromium
         run: node scripts/studio-gateway-smoke.mjs
       - name: Stop local stack
         if: always()

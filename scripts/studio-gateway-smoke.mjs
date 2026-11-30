@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import postgres from 'postgres';
+import {browserAcceptance} from './browser-acceptance.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 const st=JSON.parse(execFileSync('npx',['--no-install','supabase','status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const api=st.API_URL??st.api_url,key=st.PUBLISHABLE_KEY??st.ANON_KEY??st.publishable_key??st.anon_key;
@@ -21,7 +22,7 @@ async function account(name){
  const login=await req('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});assert.equal(login.status,200);
  const token=login.data.access_token,claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url'));
  assert.equal(claims.sub,login.data.user.id);assert.ok(claims.session_id);
- return {id:claims.sub,session:claims.session_id,token};
+ return {id:claims.sub,session:claims.session_id,token,email,password};
 }
 try{
  const author=await account('author'),reviewer=await account('reviewer'),learner=await account('learner'),other=await account('other'),peer=await account('peer');
@@ -140,6 +141,10 @@ try{
  const preparedBeforeWithdrawal=await prepare({userId:peer.id,sessionId:peer.session},pending);
  assert.equal(preparedBeforeWithdrawal.exerciseId,firstId);
  console.log('Learning integration: two exercise types, 8 start/attempt retries, revision race, evidence and reward PASS');
+ const browserStudent=await account('browser-student');
+ await admin`insert into private.user_roles(user_id,role) values(${browserStudent.id},'student')`;
+ await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin});
+
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
  // Revocation between prepare and commit must block the write and safe reads.
  await assert.rejects(commit({userId:peer.id,sessionId:peer.session},pending,{exerciseId:firstId,correct:true,modelVersion:'deterministic-v1'}),conflict);

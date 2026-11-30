@@ -1,0 +1,110 @@
+// Real browser session + Next.js server actions against the same isolated Docker stack.
+// No test-only application routes, no bypassed auth, no hosted credentials.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {chromium} from 'playwright-core';
+import {setTimeout as delay} from 'node:timers/promises';
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,stamp,missionTitle,admin}){
+ const origin='http://127.0.0.1:3001';
+ assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
+ for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
+ assert.ok(!process.env.VERCEL,'isolated lab only');
+ const child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3001'],{
+  env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
+   ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',NEXT_TELEMETRY_DISABLED:'1'},
+  stdio:'ignore',detached:true
+ });
+ let chrome;
+ let stage='start';
+ try{
+  let ready=false;
+  for(let i=0;i<90;i++){
+   if(child.exitCode!==null)throw new Error('Next dev exited');
+   try{const r=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(3000)});if(r.ok){ready=true;break}}catch{/* wait for startup */}
+   await delay(1000);
+  }
+  assert.ok(ready,'Next dev ready');
+  chrome=await chromium.launch({headless:true});
+  const context=()=>chrome.newContext({viewport:{width:390,height:844}});
+  async function login(user){
+   const ctx=await context(),page=await ctx.newPage();page.setDefaultTimeout(30000);
+   await page.goto(origin+'/login');
+   await page.getByLabel('Email',{exact:true}).fill(user.email);
+   await page.getByLabel('Mật khẩu',{exact:true}).fill(user.password);
+   await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+   await page.waitForURL(origin+'/today');
+   await page.getByRole('heading',{name:'Hành trình hôm nay'}).waitFor();
+   return {ctx,page};
+  }
+  stage='author draft';
+  const authorBrowser=await login(author),p=authorBrowser.page;
+  await p.goto(origin+'/studio');
+  const title='Browser original '+stamp,code='browser-'+stamp;
+  await p.getByLabel('Mã nội dung').fill(code);
+  await p.getByLabel('Nguồn',{exact:true}).selectOption(source);
+  await p.getByLabel('Mục tiêu học tập').selectOption(objective);
+  await p.getByLabel('Tiêu đề').fill(title);
+  await p.getByLabel('Nội dung',{exact:true}).fill('Walk past the library. Stop at the museum.');
+  await p.getByRole('button',{name:'Tạo nháp'}).click();
+  const article=page=>page.locator('article').filter({has:page.getByRole('heading',{name:title,exact:true})});
+  await article(p).getByText('Nháp / chờ duyệt',{exact:false}).waitFor();
+  assert.equal(await article(p).getByRole('button',{name:'Gửi kiểm duyệt'}).count(),0);
+  await authorBrowser.ctx.close();
+  stage='review and publish';
+  const reviewerBrowser=await login(reviewer),r=reviewerBrowser.page;
+  await r.goto(origin+'/studio');
+  const card=article(r);
+  // Scope forms with a CSS :has selector rather than depending on row order.
+  for(const dimension of ['pedagogy','rights']){
+   const form=card.locator('form:has(input[name="dimension"][value="'+dimension+'"])');
+   await form.locator('textarea[name=note]').fill('Synthetic browser review');
+   await form.getByRole('button',{name:'Gửi kiểm duyệt'}).click();
+   await card.locator('form:has(input[name="dimension"][value="'+dimension+'"])').waitFor({state:'detached'});
+  }
+  await card.getByRole('button',{name:'Xuất bản',exact:true}).click();
+  await card.getByText('Đang phát hành',{exact:false}).waitFor();
+  await card.locator('textarea[name=note]').fill('Synthetic browser withdrawal');
+  await card.getByRole('button',{name:'Thu hồi nội dung'}).click();
+  await card.getByText('Đã thu hồi',{exact:false}).waitFor();
+  await reviewerBrowser.ctx.close();
+  stage='student mission';
+  const studentBrowser=await login(student),s=studentBrowser.page;
+  await s.goto(origin+'/studio');
+  await s.getByText('Bạn không có quyền truy cập.',{exact:true}).waitFor();
+  await s.goto(origin+'/learn');
+  await s.locator('article').filter({has:s.getByRole('heading',{name:missionTitle,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();
+  await s.waitForURL(/\/learn\/[0-9a-f-]{36}$/);
+  const sessionUrl=s.url(),sessionId=sessionUrl.split('/').at(-1);
+  await s.getByRole('heading',{name:'Which way at the park?',exact:true}).waitFor();
+  assert.ok(!(await s.content()).includes('correctOptionId'));
+  await s.getByRole('radio',{name:'Left',exact:true}).check();
+  await s.getByRole('button',{name:'Gửi câu trả lời'}).click();
+  await s.getByRole('heading',{name:'Write the first direction.',exact:true}).waitFor();
+  await s.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+  await s.reload();
+  await s.getByRole('heading',{name:'Write the first direction.',exact:true}).waitFor();
+  assert.ok(!(await s.content()).includes('acceptedAnswers'));
+  await s.getByLabel('Câu trả lời',{exact:true}).fill('Go straight.');
+  await s.getByRole('button',{name:'Gửi câu trả lời'}).click();
+  await s.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+  await s.reload();await s.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+  const [counts]=await admin`select (select count(*)::int from private.exercise_attempts where session_id=${sessionId}) as attempts,(select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sessionId}) as evidence,(select count(*)::int from private.mission_rewards where session_id=${sessionId}) as rewards`;
+  assert.deepEqual(counts,{attempts:2,evidence:2,rewards:1});
+  stage='logout';
+  await s.goto(origin+'/today');
+  await s.getByRole('button',{name:'Đăng xuất'}).click();
+  await s.waitForURL(origin+'/login');
+  await s.goto(sessionUrl);
+  await s.waitForURL(origin+'/login');
+  await studentBrowser.ctx.close();
+  console.log('Chromium authenticated Studio draft/review/publish/withdraw and Mission 2D resume/completion/logout PASS');
+ }catch(error){
+  // Do not print browser cookies, credentials, request bodies or raw server logs.
+  console.error('Browser acceptance failed at stage: '+stage);
+  throw error;
+ }finally{
+  if(chrome)await chrome.close();
+  if(child.pid){try{process.kill(-child.pid,'SIGTERM')}catch{/* already stopped */}}
+ }
+}
