@@ -66,9 +66,14 @@ jobs:
           test -s supabase/migrations/20261130102923_foundation_identity.sql
       - name: Verify committed curriculum migration
         run: |
-          git ls-files --error-unmatch supabase/migrations/20261130105236_curriculum_core.sql
+          git ls-files --error-unmatch supabase/migrations/20261130110129_curriculum_core.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_curriculum_core.sql' | wc -l)" -eq 1
-          cmp supabase/drafts/curriculum_core.sql supabase/migrations/20261130105236_curriculum_core.sql
+          cmp supabase/drafts/curriculum_core.sql supabase/migrations/20261130110129_curriculum_core.sql
+      - name: Verify committed Content Studio migration
+        run: |
+          git ls-files --error-unmatch supabase/migrations/20261130110558_content_studio_core.sql
+          test "$(find supabase/migrations -maxdepth 1 -name '*_content_studio_core.sql' | wc -l)" -eq 1
+          cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130110558_content_studio_core.sql
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -105,6 +110,9 @@ jobs:
           git ls-files --error-unmatch package-lock.json supabase/config.jsonc
           git ls-files --error-unmatch supabase/migrations/20261130102923_foundation_identity.sql
           test ! -e supabase/migrations/20261130095153_foundation_identity.sql
-          git ls-files --error-unmatch supabase/migrations/20261130105236_curriculum_core.sql
-          cmp supabase/drafts/curriculum_core.sql supabase/migrations/20261130105236_curriculum_core.sql
-          echo 'Phase 02A gate only; hosted migration requires separate approval.'
+          git ls-files --error-unmatch supabase/migrations/20261130110129_curriculum_core.sql
+          cmp supabase/drafts/curriculum_core.sql supabase/migrations/20261130110129_curriculum_core.sql
+          git ls-files --error-unmatch supabase/migrations/20261130110558_content_studio_core.sql
+          cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130110558_content_studio_core.sql
+          test ! -e supabase/migrations/20261130105236_curriculum_core.sql
+          echo 'Phase 02B1 candidate; hosted migration requires separate approval.'
