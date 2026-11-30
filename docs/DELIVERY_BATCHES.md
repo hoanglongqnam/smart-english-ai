@@ -86,3 +86,6 @@ Exact b22c0dbb CI 46450168344 PASS 4/4. Introduce injected FSRS review contract 
 # Batch 02 — FSRS provider lab candidate
 
 Exact CI 46451568431 at 2864cd2de718416f1edbd57c566488d8db584e71 passed the recall contract. This candidate pins ts-fsrs 5.4.2 and its FSRS-6 parameters with fuzz disabled, and adds a private session-bound PostgreSQL recall store with immutable receipts and atomic revision checks. PC2 lab: fresh replay, 212 pgTAP, real-provider fixed-clock tests, eight concurrent exact retries, competing revision keys, rollback, restricted-session and withdrawal checks, database restart receipt persistence, and authenticated browser flow passed. The browser used locally installed Chrome; CI uses the pinned Chromium. This candidate still requires exact-head CI and review; no hosted writes, client activation, or production approval. Proceed to experimental IPS only after exact candidate CI passes.
+
+## Experimental IPS candidate
+FSRS provider exact CI 46458496781 at 1dae2d20be1ef6b8050c959f4d5619bbdda58d4a PASS 4/4. Add pure lab-only evidence description, preserving distinct independent exercise coverage and separating support. Uncertainty remains unquantified; no numeric IPS, CEFR, mastery, transfer or high-stakes claim is made. Calibration, privacy/retention and human review remain manual gates. No hosted or route activation. New exact CI required.

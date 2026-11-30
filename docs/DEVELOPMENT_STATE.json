@@ -60,18 +60,20 @@
       "sha": "2864cd2de718416f1edbd57c566488d8db584e71",
       "ciRunId": 46451568431,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "05C.fsrs-provider-integration",
+      "sha": "1dae2d20be1ef6b8050c959f4d5619bbdda58d4a",
+      "ciRunId": 46458496781,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "05C.fsrs-provider-integration",
+    "id": "05D.ips-experimental",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "05D.ips-experimental",
-      "scope": "Explicit experimental, evidence coverage and uncertainty contract; no proficiency/CEFR conversion or high stakes decisions; synthetic tests."
-    },
     {
       "id": "05E.integration-review",
       "scope": "Independent review of integrated Phase 05 lab including evidence ownership, retries, concurrency, privacy and calibration limits; no hosted writes."

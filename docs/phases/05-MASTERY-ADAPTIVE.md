@@ -23,3 +23,6 @@ Pure bounded planner accepts at most 500 catalog objectives, 32 prerequisite edg
 
 ### 05C recall contract and provider gate
 See 05C-FSRS-DEPENDENCY.md. Separate contract acceptance from provider and durable persistence acceptance because registry metadata could not be retrieved. Explicit required provider integration step precedes IPS; neither mock tests nor CI green on the contract prove actual FSRS scheduling. No change to the Master Plan or release gates.
+
+### 05D experimental IPS evidence description candidate
+Exact provider CI 46458496781 on 1dae2d20be1ef6b8050c959f4d5619bbdda58d4a passed all four jobs. The experimental IPS contract describes only validated same-objective evidence counts and distinct independent exercise versions, separating independent, hinted and assisted observations. It returns uncertainty unquantified and proficiency, mastery and transfer unknown. Exercise versions are not concept coverage; repeated success is not transfer. No score, CEFR conversion, calibrated threshold, learner-facing route or high-stakes claim is provided. It accepts trusted synthetic server-side projections only; authenticated integration, retention, pedagogical review and calibration remain HOLD. This candidate requires its own exact-head CI.
