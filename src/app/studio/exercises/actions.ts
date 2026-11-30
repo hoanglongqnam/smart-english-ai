@@ -1,0 +1,40 @@
+'use server';
+import {redirect} from 'next/navigation';
+import {studioEnabled,studioErrorCode,executeExerciseStudioCommand} from '@/modules/studio/server';
+import {parseExercise} from '@/modules/exercises/renderer-contract.mjs';
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const code=/^[a-z0-9][a-z0-9-]{1,79}$/;
+function fields(form:FormData,keys:string[]){
+ const allowed=new Set(['operation',...keys]);
+ for(const k of form.keys())if(!k.startsWith('$ACTION_')&&!allowed.has(k))throw new TypeError('invalid form');
+ const values:Record<string,string>={};
+ for(const k of allowed){const v=form.getAll(k);if(v.length!==1||typeof v[0]!=='string')throw new TypeError('invalid field');values[k]=v[0]}
+ return values;
+}
+function version(s:string){const n=Number(s);if(!/^[1-9][0-9]{0,9}$/.test(s)||!Number.isInteger(n)||n>2147483647)throw new TypeError('invalid version');return n}
+export async function exerciseAction(form:FormData){
+ if(!studioEnabled())redirect('/today');
+ let status='ok';
+ try{
+  const op=form.get('operation');
+  if(op==='choice'||op==='short'){
+   const v=fields(form,['publicationId','code','version','prompt',...(op==='choice'?['optionA','optionB','correct']:['answers'])]);
+   if(!uuid.test(v.publicationId)||!code.test(v.code))throw new TypeError('invalid binding');
+   const type=op==='choice'?'single-choice':'short-answer';
+   const exercise=parseExercise({id:v.code,version:version(v.version),type,prompt:v.prompt,options:op==='choice'?[{id:'option-a',label:v.optionA},{id:'option-b',label:v.optionB}]:[]});
+   const answerKey=op==='choice'?{exerciseId:exercise.id,version:exercise.version,type,correctOptionId:v.correct}:{exerciseId:exercise.id,version:exercise.version,type,acceptedAnswers:v.answers.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
+  }else if(op==='review'||op==='retire'){
+   const v=fields(form,op==='review'?['exerciseId','decision','note']:['exerciseId','note']);
+   if(!uuid.test(v.exerciseId)||!v.note.trim()||v.note.length>1000)throw new TypeError('invalid review');
+   await executeExerciseStudioCommand({action:op,exerciseId:v.exerciseId,note:v.note.trim(),...(op==='review'?{decision:v.decision}:{})});
+  }else if(op==='mission'){
+   const v=fields(form,['code','version','title','step1','step2','step3','step4']);
+   const steps=[v.step1,v.step2,v.step3,v.step4];const exerciseIds=steps.filter(Boolean);
+   if(!code.test(v.code)||!v.title.trim()||v.title.length>200||!exerciseIds.length||exerciseIds.some(x=>!uuid.test(x))||new Set(exerciseIds).size!==exerciseIds.length||steps.slice(0,exerciseIds.length).some(x=>!x))throw new TypeError('invalid mission');
+   await executeExerciseStudioCommand({action:'mission',code:v.code,version:version(v.version),title:v.title.trim(),exerciseIds});
+  }else throw new TypeError('invalid action');
+ }catch(e){status=studioErrorCode(e)}
+ if(status==='auth')redirect('/login');
+ redirect('/studio/exercises?status='+status);
+}

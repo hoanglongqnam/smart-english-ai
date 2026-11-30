@@ -144,7 +144,7 @@ try{
  console.log('Learning integration: two exercise types, 8 start/attempt retries, revision race, evidence and reward PASS');
  const browserStudent=await account('browser-student');
  await admin`insert into private.user_roles(user_id,role) values(${browserStudent.id},'student')`;
- await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin});
+ await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin});
 
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
  // Revocation between prepare and commit must block the write and safe reads.

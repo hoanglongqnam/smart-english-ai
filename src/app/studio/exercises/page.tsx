@@ -1,0 +1,37 @@
+import {notFound,redirect} from 'next/navigation';
+import Link from 'next/link';
+import {studioEnabled,exerciseStudioOverview,studioErrorCode,type ExerciseStudioOverview} from '@/modules/studio/server';
+import {exerciseAction} from './actions';
+export const dynamic='force-dynamic';
+export const runtime='nodejs';
+const labels:Record<string,string>={draft:'Chờ duyệt',approved:'Đã duyệt',rejected:'Đã từ chối',retired:'Đã thu hồi',unavailable:'Nguồn đã thu hồi'};
+const notices:Record<string,string>={ok:'Đã xử lý yêu cầu.',invalid:'Dữ liệu chưa hợp lệ.',forbidden:'Không có quyền thực hiện.',conflict:'Phiên bản hoặc trạng thái không phù hợp.',unavailable:'Chức năng chưa sẵn sàng.'};
+export default async function Exercises({searchParams}:{searchParams:Promise<{status?:string}>}){
+ if(!studioEnabled())notFound();
+ let data:ExerciseStudioOverview;
+ try{data=await exerciseStudioOverview()}catch(e){if(studioErrorCode(e)==='auth')redirect('/login');return <main><h1>Ngân hàng câu hỏi</h1><p role="alert">Không có quyền truy cập hoặc hệ thống chưa sẵn sàng.</p></main>}
+ const status=(await searchParams).status;
+ const approved=data.exercises.filter(e=>e.status==='approved');
+ return <main className="studio"><Link href="/studio">Về Content Studio</Link><h1>Ngân hàng câu hỏi</h1><p>Câu hỏi và đáp án phải được duyệt độc lập. Chỉ phiên bản hợp lệ mới được đưa vào nhiệm vụ.</p>
+ {status&&Object.hasOwn(notices,status)&&<p role="status" className="notice">{notices[status]}</p>}
+ <section><h2>Biên soạn câu hỏi</h2>{!data.publications.length?<p>Chưa có nguồn nội dung đang phát hành.</p>:
+ (['choice','short'] as const).map(kind=><form key={kind} action={exerciseAction} aria-label={kind==='choice'?'Tạo trắc nghiệm':'Tạo câu trả lời ngắn'}>
+ <h3>{kind==='choice'?'Trắc nghiệm hai lựa chọn':'Câu trả lời ngắn'}</h3><input type="hidden" name="operation" value={kind}/>
+ <label htmlFor={kind+'-publication'}>Nội dung nguồn</label><select id={kind+'-publication'} name="publicationId" required>{data.publications.map(p=><option key={p.id} value={p.id}>{p.title} · v{p.version}</option>)}</select>
+ <label>Mã câu hỏi<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label>
+ <label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label>
+ <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
+ {kind==='choice'?<><label>Lựa chọn A<input name="optionA" required maxLength={300}/></label><label>Lựa chọn B<input name="optionB" required maxLength={300}/></label><label htmlFor="correct-option">Đáp án đúng</label><select id="correct-option" name="correct"><option value="option-a">A</option><option value="option-b">B</option></select></>:<label>Đáp án chấp nhận (mỗi dòng một đáp án)<textarea name="answers" required maxLength={8016} rows={4}/></label>}
+ <button>Tạo câu hỏi nháp</button></form>)}</section>
+ <section><h2>Hàng đợi câu hỏi</h2><p>Tối đa 100 phiên bản theo quyền truy cập.</p><div className="studio-list">
+ {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>
+ {e.exercise.options.map(o=><p key={o.id}>{o.label}{e.answerKey.correctOptionId===o.id?' (đúng)':''}</p>)}
+ {e.answerKey.acceptedAnswers&&<p className="studio-passage">Đáp án: {e.answerKey.acceptedAnswers.join(' / ')}</p>}
+ {data.role==='admin'&&!e.own&&e.status==='draft'&&<form action={exerciseAction}><input type="hidden" name="operation" value="review"/><input type="hidden" name="exerciseId" value={e.id}/><label htmlFor={'review-'+e.id}>Quyết định</label><select id={'review-'+e.id} name="decision"><option value="approve">Phê duyệt</option><option value="reject">Từ chối</option></select><label>Ghi chú<textarea name="note" required maxLength={1000}/></label><button>Duyệt câu hỏi</button></form>}
+ {data.role==='admin'&&e.status==='approved'&&<form action={exerciseAction}><input type="hidden" name="operation" value="retire"/><input type="hidden" name="exerciseId" value={e.id}/><label>Lý do thu hồi<textarea name="note" required maxLength={1000}/></label><button>Thu hồi câu hỏi</button></form>}</article>)}</div></section>
+ {data.role==='admin'&&<section><h2>Ghép nhiệm vụ 2D</h2><p>Phiên bản giao diện đầu tiên hỗ trợ 1–4 bước theo thứ tự.</p>
+ {approved.length>0&&<form action={exerciseAction} aria-label="Tạo nhiệm vụ"><input type="hidden" name="operation" value="mission"/><label>Mã nhiệm vụ<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label><label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label><label>Tên nhiệm vụ<input name="title" required maxLength={200}/></label>
+ {[1,2,3,4].map(i=><div key={i}><label htmlFor={'step-'+i}>Bước {i}</label><select id={'step-'+i} name={'step'+i} required={i===1}><option value="">Chọn câu hỏi</option>{approved.map(e=><option key={e.id} value={e.id}>{e.code} v{e.version} · {e.exercise.prompt}</option>)}</select></div>)}<button>Phát hành nhiệm vụ</button></form>}
+ <div className="studio-list">{data.missions.map(m=><article className="tile" key={m.id}><h3>{m.title}</h3><p>{m.code} · v{m.version} · {m.stepCount} bước · {m.available?'Khả dụng':'Đã ngừng phục vụ'}</p></article>)}</div></section>}
+ </main>
+}

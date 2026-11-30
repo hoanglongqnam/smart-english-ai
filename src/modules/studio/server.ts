@@ -50,3 +50,22 @@ export function studioErrorCode(error:unknown){
  if(error instanceof TypeError||['22023','22P02','23514','23503'].includes(code))return 'invalid';
  return 'unavailable';
 }
+
+export type ExerciseStudioOverview={
+ role:'admin'|'editor';
+ publications:{id:string;title:string;version:number}[];
+ exercises:{id:string;code:string;version:number;own:boolean;status:string;exercise:{type:string;prompt:string;options:{id:string;label:string}[]};answerKey:{correctOptionId?:string;acceptedAnswers?:string[]}}[];
+ missions:{id:string;code:string;version:number;title:string;stepCount:number;available:boolean}[];
+};
+async function exerciseCall(command:unknown){
+ if(!studioEnabled())throw new Error('STUDIO_DISABLED');
+ const actor=await verifiedActor(),sql=db();
+ const [{result}]=await sql<{result:unknown}[]>`select private.exercise_studio_call(${actor.userId}::uuid,${actor.sessionId}::uuid,${JSON.stringify(command)}::text::jsonb) as result`;
+ return result;
+}
+export async function exerciseStudioOverview(){
+ const r=await exerciseCall({action:'list'}) as ExerciseStudioOverview;
+ if(!r||!['admin','editor'].includes(r.role)||!Array.isArray(r.publications)||!Array.isArray(r.exercises)||!Array.isArray(r.missions))throw new Error('STUDIO_RESULT');
+ return r;
+}
+export async function executeExerciseStudioCommand(command:unknown){return exerciseCall(command)}

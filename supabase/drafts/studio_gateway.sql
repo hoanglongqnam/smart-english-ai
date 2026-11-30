@@ -471,4 +471,92 @@ end
 $$;
 revoke all on function private.learning_list(uuid,uuid),private.learning_state(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function private.learning_list(uuid,uuid),private.learning_state(uuid,uuid,uuid) to smart_english_learning_gateway;
+
+
+-- Staff-only exercise authoring and mission assembly. Same verified-session trust
+-- boundary as the Studio gateway; never grants direct table access.
+create function private.exercise_studio_call(p_actor uuid,p_session uuid,p_command jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare admin_ok boolean; op text; allowed text[]; e jsonb; k jsonb; ids uuid[]; code_value text; ver integer; pub uuid; result_id uuid;
+begin
+ perform 1 from auth.users u where u.id=p_actor and not coalesce(u.is_anonymous,true)
+ and (u.banned_until is null or u.banned_until<=now()) for share;
+ if not found then raise exception 'user not permitted' using errcode='42501'; end if;
+ perform 1 from auth.sessions s where s.id=p_session and s.user_id=p_actor and (s.not_after is null or s.not_after>now()) for share;
+ if not found then raise exception 'session not permitted' using errcode='42501'; end if;
+ perform 1 from private.user_roles where user_id=p_actor and role in ('editor','admin') for share;
+ if not found then raise exception 'staff required' using errcode='42501'; end if;
+ select exists(select 1 from private.user_roles where user_id=p_actor and role='admin') into admin_ok;
+ if jsonb_typeof(p_command) is distinct from 'object' or pg_column_size(p_command)>24000 then
+  raise exception 'invalid command' using errcode='22023'; end if;
+ op:=p_command->>'action';
+ allowed:=case op when 'list' then array['action']
+ when 'submit' then array['action','publicationId','exercise','answerKey']
+ when 'review' then array['action','exerciseId','decision','note']
+ when 'retire' then array['action','exerciseId','note']
+ when 'mission' then array['action','code','version','title','exerciseIds'] else null end;
+ if allowed is null or not(p_command ?& allowed) or (p_command-allowed)<>'{}'::jsonb then
+  raise exception 'invalid command fields' using errcode='22023'; end if;
+ if op='list' then
+  return jsonb_build_object('role',case when admin_ok then 'admin' else 'editor' end,
+  'publications',coalesce((select jsonb_agg(to_jsonb(q)) from
+    (select p.revision_id as id,p.title,p.version from public.content_publications p
+     join public.content_active_publications a on a.revision_id=p.revision_id order by p.published_at desc,p.revision_id limit 100) q),'[]'::jsonb),
+  'exercises',coalesce((select jsonb_agg(to_jsonb(q)) from
+    (select v.id,v.code,v.version,v.envelope as exercise,key.answer_key as "answerKey",v.author_id=p_actor as own,
+     case when w.exercise_id is not null then 'retired' when r.decision='reject' then 'rejected'
+      when a.revision_id is null then 'unavailable' when r.decision='approve' then 'approved' else 'draft' end as status
+     from private.exercise_versions v join private.exercise_answer_keys key on key.exercise_id=v.id
+     left join private.exercise_reviews r on r.exercise_id=v.id left join private.exercise_retirements w on w.exercise_id=v.id
+     left join public.content_active_publications a on a.revision_id=v.publication_id
+     where admin_ok or v.author_id=p_actor order by v.code,v.version desc limit 100) q),'[]'::jsonb),
+  'missions',case when admin_ok then coalesce((select jsonb_agg(to_jsonb(q)) from
+   (select id,code,version,title,cardinality(exercise_ids) as "stepCount",
+    private.learning_exercises_available(exercise_ids) as available from private.mission_versions order by code,version desc limit 100) q),'[]'::jsonb) else '[]'::jsonb end);
+ end if;
+ if op='submit' then
+  e:=p_command->'exercise'; k:=p_command->'answerKey';
+  if jsonb_typeof(e) is distinct from 'object' or jsonb_typeof(k) is distinct from 'object'
+  or jsonb_typeof(e->'id') is distinct from 'string' or jsonb_typeof(e->'version') is distinct from 'number'
+  or (e->>'version') !~ '^[1-9][0-9]{0,9}$' or jsonb_typeof(p_command->'publicationId') is distinct from 'string'
+  then raise exception 'invalid exercise' using errcode='22023'; end if;
+  code_value:=e->>'id'; ver:=(e->>'version')::integer; pub:=(p_command->>'publicationId')::uuid;
+  perform pg_advisory_xact_lock(hashtextextended('exercise-version:'||code_value,0));
+  if not admin_ok and exists(select 1 from private.exercise_versions v where v.code=code_value and v.author_id<>p_actor)
+  then raise exception 'exercise ownership required' using errcode='42501'; end if;
+  if ver::bigint<>(select coalesce(max(v.version),0)::bigint+1 from private.exercise_versions v where v.code=code_value)
+  then raise exception 'version conflict' using errcode='55000'; end if;
+  perform 1 from public.content_active_publications where revision_id=pub for share;
+  if not found then raise exception 'publication unavailable' using errcode='55000'; end if;
+  insert into private.exercise_versions(code,version,publication_id,author_id,envelope) values(code_value,ver,pub,p_actor,e) returning id into result_id;
+  insert into private.exercise_answer_keys(exercise_id,answer_key) values(result_id,k);
+  perform private.exercise_validate_key(result_id);
+  return jsonb_build_object('id',result_id);
+ end if;
+ if not admin_ok then raise exception 'admin required' using errcode='42501'; end if;
+ if op='review' then
+  result_id:=private.exercise_review(p_actor,p_session,(p_command->>'exerciseId')::uuid,p_command->>'decision',p_command->>'note');
+ elsif op='retire' then
+  result_id:=private.exercise_retire(p_actor,p_session,(p_command->>'exerciseId')::uuid,p_command->>'note');
+ elsif op='mission' then
+  if jsonb_typeof(p_command->'exerciseIds') is distinct from 'array'
+  or jsonb_typeof(p_command->'version') is distinct from 'number'
+  or (p_command->>'version') !~ '^[1-9][0-9]{0,9}$'
+  or jsonb_typeof(p_command->'code') is distinct from 'string' or jsonb_typeof(p_command->'title') is distinct from 'string'
+  then raise exception 'invalid mission' using errcode='22023'; end if;
+  if jsonb_array_length(p_command->'exerciseIds') not between 1 and 30
+  or exists(select 1 from jsonb_array_elements(p_command->'exerciseIds') x where jsonb_typeof(x)<>'string')
+  then raise exception 'invalid mission steps' using errcode='22023'; end if;
+  select array_agg(x.value::uuid order by x.ord) into ids from jsonb_array_elements_text(p_command->'exerciseIds') with ordinality x(value,ord);
+  code_value:=p_command->>'code'; ver:=(p_command->>'version')::integer;
+  perform pg_advisory_xact_lock(hashtextextended('mission-version:'||code_value,0));
+  if ver::bigint<>(select coalesce(max(v.version),0)::bigint+1 from private.mission_versions v where v.code=code_value)
+  then raise exception 'version conflict' using errcode='55000'; end if;
+  insert into private.mission_versions(code,version,title,exercise_ids) values(code_value,ver,btrim(p_command->>'title'),ids) returning id into result_id;
+ end if;
+ return jsonb_build_object('id',result_id);
+end
+$$;
+revoke all on function private.exercise_studio_call(uuid,uuid,jsonb) from public,anon,authenticated,service_role;
+grant execute on function private.exercise_studio_call(uuid,uuid,jsonb) to smart_english_studio_gateway;
 commit;

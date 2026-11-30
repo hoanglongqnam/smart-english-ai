@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,stamp,missionTitle,admin}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -56,6 +56,19 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   const article=page=>page.locator('article').filter({has:page.getByRole('heading',{name:title,exact:true})});
   await article(p).getByText('Nháp / chờ duyệt',{exact:false}).waitFor();
   assert.equal(await article(p).getByRole('button',{name:'Gửi kiểm duyệt'}).count(),0);
+
+  stage='author exercise draft';
+  await p.goto(origin+'/studio/exercises');
+  const question='Where do you stop? '+stamp;
+  const form=p.getByRole('form',{name:'Tạo câu trả lời ngắn'});
+  await form.getByRole('combobox',{name:'Nội dung nguồn'}).selectOption(publicationId);
+  await form.getByLabel('Mã câu hỏi').fill('browser-question-'+stamp);
+  await form.getByLabel('Câu hỏi',{exact:true}).fill(question);
+  await form.getByLabel('Đáp án chấp nhận',{exact:false}).fill('At the park.');
+  await form.getByRole('button',{name:'Tạo câu hỏi nháp'}).click();
+  const questionCard=page=>page.locator('article').filter({has:page.getByRole('heading',{name:question,exact:true})});
+  await questionCard(p).getByText('Chờ duyệt',{exact:false}).waitFor();
+  assert.equal(await questionCard(p).getByRole('button',{name:'Duyệt câu hỏi'}).count(),0);
   await authorBrowser.ctx.close();
   stage='review and publish';
   const reviewerBrowser=await login(reviewer),r=reviewerBrowser.page;
@@ -76,11 +89,35 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await card.locator('textarea[name=note]').fill('Synthetic browser withdrawal');
   await card.getByRole('button',{name:'Thu hồi nội dung'}).click();
   await card.getByText('Đã thu hồi',{exact:false}).waitFor();
+
+  stage='review exercise and assemble mission';
+  await r.goto(origin+'/studio/exercises');
+  const qcard=questionCard(r);
+  await qcard.getByText('Đáp án: At the park.',{exact:true}).waitFor();
+  await qcard.getByLabel('Ghi chú').fill('Synthetic independent question review');
+  await qcard.getByRole('button',{name:'Duyệt câu hỏi'}).click();
+  await qcard.getByText('Đã duyệt',{exact:false}).waitFor();
+  const [{id:questionId}]=await admin`select id from private.exercise_versions where code=${'browser-question-'+stamp}`;
+  const mf=r.getByRole('form',{name:'Tạo nhiệm vụ'});
+  const newTitle='Browser mission '+stamp;
+  await mf.getByLabel('Mã nhiệm vụ').fill('browser-mission-'+stamp);
+  await mf.getByLabel('Tên nhiệm vụ').fill(newTitle);
+  await mf.getByRole('combobox',{name:'Bước 1',exact:true}).selectOption(questionId);
+  await mf.getByRole('button',{name:'Phát hành nhiệm vụ'}).click();
+  const missionCard=r.locator('article').filter({has:r.getByRole('heading',{name:newTitle,exact:true})});
+  await missionCard.getByText('Khả dụng',{exact:false}).waitFor();
+  stage='retire exercise';
+  await qcard.getByLabel('Lý do thu hồi').fill('Synthetic retirement');
+  await qcard.getByRole('button',{name:'Thu hồi câu hỏi'}).click();
+  await qcard.getByText('Đã thu hồi',{exact:false}).waitFor();
+  await missionCard.getByText('Đã ngừng phục vụ',{exact:false}).waitFor();
   await reviewerBrowser.ctx.close();
   stage='student mission';
   const studentBrowser=await login(student),s=studentBrowser.page;
   await s.goto(origin+'/studio');
   await s.getByText('Bạn không có quyền truy cập.',{exact:true}).waitFor();
+  await s.goto(origin+'/studio/exercises');
+  await s.getByText('Không có quyền truy cập hoặc hệ thống chưa sẵn sàng.',{exact:true}).waitFor();
   await s.goto(origin+'/learn');
   await s.locator('article').filter({has:s.getByRole('heading',{name:missionTitle,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();
   await s.waitForURL(/\/learn\/[0-9a-f-]{36}$/);

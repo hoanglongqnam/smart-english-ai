@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {notFound,redirect} from 'next/navigation';
 import {studioEnabled,studioOverview,studioErrorCode,type StudioOverview} from '@/modules/studio/server';
 import {studioAction} from './actions';
@@ -17,6 +18,7 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<{s
   <p className="eyebrow">SMART ENGLISH AI · CONTENT STUDIO</p><h1>Biên soạn & kiểm duyệt</h1>
   <p>Vai trò: {data.role==='admin'?'Quản trị viên':'Biên soạn viên'}. Chỉ dùng nội dung tự biên soạn hoặc có quyền sử dụng.</p>
   {status&&Object.hasOwn(notices,status)&&<p className="notice" role="status">{notices[status]}</p>}
+  <p><Link className="primary" href="/studio/exercises">Ngân hàng câu hỏi</Link></p>
   <section><h2>Tạo phiên bản nháp</h2>
   {data.sources.length===0||data.objectives.length===0?<p>Chưa có nguồn hoặc mục tiêu học tập. Cần thiết lập chương trình trước.</p>:
    <form action={studioAction}>
