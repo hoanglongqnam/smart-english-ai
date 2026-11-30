@@ -89,3 +89,6 @@ Exact CI 46451568431 at 2864cd2de718416f1edbd57c566488d8db584e71 passed the reca
 
 ## Experimental IPS candidate
 FSRS provider exact CI 46458496781 at 1dae2d20be1ef6b8050c959f4d5619bbdda58d4a PASS 4/4. Add pure lab-only evidence description, preserving distinct independent exercise coverage and separating support. Uncertainty remains unquantified; no numeric IPS, CEFR, mastery, transfer or high-stakes claim is made. Calibration, privacy/retention and human review remain manual gates. No hosted or route activation. New exact CI required.
+
+## Integrated lab review candidate
+Exact IPS CI 46459470481 at d4f4c606744f797ac1e46729d24a266e5bc1861a PASS 4/4. The 05E candidate fixes a null-lapse SQL validation bug and adds real restricted-gateway regression, synthetic cross-module checks and a repeatable pure planner benchmark. See `docs/phases/05E-INTEGRATED-ACCEPTANCE.md` for evidence and limits. The same implementer performed this technical review, so independent security/pedagogical review remains pending, as do the API performance measurement and manual Batch 02 closeout. No hosted writes or Batch 03 authorization.

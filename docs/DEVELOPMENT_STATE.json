@@ -66,18 +66,20 @@
       "sha": "1dae2d20be1ef6b8050c959f4d5619bbdda58d4a",
       "ciRunId": 46458496781,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "05D.ips-experimental",
+      "sha": "d4f4c606744f797ac1e46729d24a266e5bc1861a",
+      "ciRunId": 46459470481,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "05D.ips-experimental",
+    "id": "05E.integration-review",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "05E.integration-review",
-      "scope": "Independent review of integrated Phase 05 lab including evidence ownership, retries, concurrency, privacy and calibration limits; no hosted writes."
-    },
     {
       "id": "02.closeout",
       "scope": "Manual Batch 02 technical and human closeout; no Batch 03 or release without owner approval.",

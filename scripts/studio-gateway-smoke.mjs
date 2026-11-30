@@ -11,6 +11,7 @@ import {createRecallPostgresStore} from '../src/modules/mastery/recall-postgres-
 import {fsrsProvider} from '../src/modules/mastery/fsrs-provider.mjs';
 // The database job installs pinned dependencies; run the real-provider tests there.
 execFileSync(process.execPath,['--test',fileURLToPath(new URL('./fsrs-provider.test.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,['--test',fileURLToPath(new URL('./batch02-integration.test.mjs',import.meta.url))],{stdio:'inherit'});
 const cli=new URL('../node_modules/supabase/dist/supabase.js',import.meta.url);
 const st=JSON.parse(execFileSync(process.execPath,[fileURLToPath(cli),'status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const api=st.API_URL??st.api_url,key=st.PUBLISHABLE_KEY??st.ANON_KEY??st.publishable_key??st.anon_key;
@@ -100,6 +101,13 @@ try{
  const recallActor={learnerId:learner.id,sessionId:learner.session};
  const reviewService=(connection,clock=()=>recallInstant,actor=recallActor)=>createRecallReviewService({verifyActor:async()=>actor,store:createRecallPostgresStore(connection),scheduler:fsrsProvider,clock});
  const reviewId=crypto.randomUUID(),request={cardId:recallCard,reviewId,expectedRevision:0,rating:3};
+ // SQL must reject malformed input even when called directly by the restricted gateway.
+ const malformedNext={...fsrsProvider.next(fresh,3,recallInstant),lapses:null};
+ const malformedCard={learnerId:learner.id,cardId:recallCard,revision:1,scheduler:FSRS_TARGET,data:malformedNext};
+ const malformedReceipt={learnerId:learner.id,cardId:recallCard,reviewId:crypto.randomUUID(),expectedRevision:0,revision:1,rating:3,reviewedAt:recallInstant,dueAt:malformedNext.dueAt,scheduler:FSRS_TARGET};
+ await assert.rejects(createRecallPostgresStore(learning).commit({actor:recallActor,expectedRevision:0,card:malformedCard,receipt:malformedReceipt}),e=>e.code==='22023');
+ const [{revision:untouchedRevision}]=await admin`select revision from private.recall_cards where id=${recallCard}::uuid`;assert.equal(untouchedRevision,0);
+ const [{n:untouchedEvents}]=await admin`select count(*)::int as n from private.recall_review_events where card_id=${recallCard}::uuid`;assert.equal(untouchedEvents,0);
  await assert.rejects(learning`select * from private.recall_cards`,e=>e.code==='42501');
  await assert.rejects(reviewService(learning,()=>recallInstant,{learnerId:peer.id,sessionId:peer.session})(request),e=>e.code==='42501');
  await assert.rejects(reviewService(learning,()=>recallInstant,{learnerId:learner.id,sessionId:peer.session})(request),e=>e.code==='42501');

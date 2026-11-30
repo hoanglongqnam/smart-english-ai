@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
+import {planLearning} from '../src/modules/mastery/adaptive-planner.mjs';
+import {describeExperimentalIps} from '../src/modules/mastery/ips-experimental.mjs';
+import {fsrsProvider} from '../src/modules/mastery/fsrs-provider.mjs';
+const uid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+test('same synthetic evidence produces consistent planner and experimental IPS without claiming proficiency',()=>{
+ const learnerId=uid(1),objectiveId=uid(2),scope={learnerId,objectiveId};
+ const evidence=[{attemptId:uid(3),learnerId,objectiveId,exerciseVersionId:uid(4),support:'independent',correct:false}];
+ const summary=summarizeObjectiveEvidence(evidence,scope);
+ const ips=describeExperimentalIps(evidence,scope);
+ const plan=planLearning({objectives:[{objectiveId,order:0,available:true,prerequisiteIds:[]}],summaries:[summary]});
+ assert.equal(ips.evidence.independentIncorrect,summary.counts.independentIncorrect);
+ assert.equal(ips.evidence.distinctIndependentExerciseVersions,summary.coverage.distinctExerciseVersions);
+ assert.equal(plan.recommendations[0].action,'review');
+ assert.equal(ips.mastery,'unknown');assert.equal(ips.transfer,'unknown');assert.equal(ips.proficiency,'unknown');
+ assert.equal(Object.hasOwn(ips,'score'),false);
+ const unavailable=planLearning({objectives:[{objectiveId,order:0,available:false,prerequisiteIds:[]}],summaries:[summary]});
+ assert.deepEqual(unavailable.recommendations,[]);
+ const now='2026-01-01T00:00:00.000Z';
+ const card={dueAt:now,lastReviewAt:null,stability:0,difficulty:0,elapsedDays:0,scheduledDays:0,reps:0,lapses:0,learningSteps:0,state:0};
+ assert.ok(fsrsProvider.next(card,3,now).dueAt>now);
+ assert.deepEqual(summarizeObjectiveEvidence(evidence,scope),summary);
+ assert.deepEqual(describeExperimentalIps(evidence,scope),ips);
+});
+test('cross-learner evidence cannot be combined into IPS or mastery',()=>{
+ const learnerId=uid(1),objectiveId=uid(2),scope={learnerId,objectiveId};
+ const rows=[{attemptId:uid(3),learnerId:uid(9),objectiveId,exerciseVersionId:uid(4),support:'independent',correct:true}];
+ assert.throws(()=>summarizeObjectiveEvidence(rows,scope),TypeError);
+ assert.throws(()=>describeExperimentalIps(rows,scope),TypeError);
+});
