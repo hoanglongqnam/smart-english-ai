@@ -1,6 +1,6 @@
 import {parseClozeChoice} from './cloze-choice-contract.mjs';
 import {validateMultiBlank} from './multi-blank-contract.mjs';
-import {STRUCTURED_TYPES,isStructured,validateStructuredItems} from './structured-contract.mjs';
+import {STRUCTURED_TYPES,isStructured,validateStructuredItems,gappedTextCount} from './structured-contract.mjs';
 import {validateTaskKind} from './task-kinds.mjs';
 // Phase 03 draft: learner-visible exercise envelope. Never contains the answer key.
 export const EXERCISE_TYPES=Object.freeze(['single-choice','short-answer','multi-blank','cloze-choice',...STRUCTURED_TYPES]);
@@ -19,6 +19,7 @@ export function parseExercise(v){
   }
  }else if(isStructured(v.type)){
   validateStructuredItems(v.options);
+  if(v.type==='gapped-text')gappedTextCount(v);
   if(v.type==='matching'){validateStructuredItems(v.leftItems);if(v.leftItems.length!==v.options.length)throw new TypeError('mismatched pairs')}
  }else if(v.type==='multi-blank'){validateMultiBlank(v)}else if(v.options.length!==0)throw new TypeError('unexpected options');
  validateTaskKind(v);

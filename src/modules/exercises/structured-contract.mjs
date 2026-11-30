@@ -1,6 +1,7 @@
 // Structured interactions use JSON arrays of option IDs, not delimiter-based answers.
 // Matching arrays are indexed by the immutable leftItems order.
-export const STRUCTURED_TYPES=Object.freeze(['multiple-answer','sentence-order','matching']);
+import {blankCount} from './multi-blank-contract.mjs';
+export const STRUCTURED_TYPES=Object.freeze(['multiple-answer','sentence-order','matching','gapped-text']);
 export function isStructured(type){return STRUCTURED_TYPES.includes(type)}
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 export function validateStructuredItems(items){
@@ -11,15 +12,23 @@ export function validateStructuredItems(items){
   seen.add(o.id);
  }
 }
+export function gappedTextCount(exercise){
+ const count=blankCount(exercise.prompt);
+ if(count<2||count>4||exercise.options.length<=count)throw new TypeError('two to four gaps and at least one distractor required');
+ return count;
+}
 export function validateVector(exercise,value){
  if(!Array.isArray(value)||value.length<1||value.length>exercise.options.length||value.some(x=>typeof x!=='string'||!exercise.options.some(o=>o.id===x))||new Set(value).size!==value.length)throw new TypeError('invalid structured response');
- if(exercise.type!=='multiple-answer'&&value.length!==exercise.options.length)throw new TypeError('incomplete permutation');
+ if(exercise.type==='gapped-text'){
+  if(value.length!==gappedTextCount(exercise))throw new TypeError('incomplete gap vector');
+ }else if(exercise.type!=='multiple-answer'&&value.length!==exercise.options.length)throw new TypeError('incomplete permutation');
  return value;
 }
 export function structuredKeyField(type){
  if(type==='multiple-answer')return 'correctOptionIds';
  if(type==='sentence-order')return 'correctOrder';
  if(type==='matching')return 'correctMatches';
+ if(type==='gapped-text')return 'correctGaps';
  throw new TypeError('unknown structured type');
 }
 export function scoreStructured(exercise,key,response){

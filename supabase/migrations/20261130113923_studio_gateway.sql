@@ -125,7 +125,7 @@ create table private.exercise_versions (
  (envelope->>'type'='multi-blank' and envelope->>'taskKind'='open-cloze')),false))
  and (envelope->>'id') is not distinct from code
  and (envelope->'version') is not distinct from to_jsonb(version)
- and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching','multi-blank','cloze-choice'),false)
+ and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching','multi-blank','cloze-choice','gapped-text'),false)
  and jsonb_typeof(envelope->'prompt')='string' and jsonb_typeof(envelope->'options')='array')
 );
 create index exercise_versions_publication_idx on private.exercise_versions(publication_id);
@@ -216,7 +216,7 @@ begin
   or (select count(distinct o->>'id') from jsonb_array_elements(opts) o)<>jsonb_array_length(opts)
   or not exists(select 1 from jsonb_array_elements(opts) o where o->>'id'=k->>'correctOptionId')
   then raise exception 'invalid choice options' using errcode='23514'; end if;
- elsif kind in ('multiple-answer','sentence-order','matching') then
+ elsif kind in ('multiple-answer','sentence-order','matching','gapped-text') then
   -- Validate option/left item structure independently of the server scorer.
   for items in select opts union all select e.envelope->'leftItems' where kind='matching' loop
    if jsonb_typeof(items) is distinct from 'array' then raise exception 'invalid structured items' using errcode='23514'; end if;
@@ -231,13 +231,19 @@ begin
   end loop;
   if kind='matching' and jsonb_array_length(e.envelope->'leftItems')<>jsonb_array_length(opts)
   then raise exception 'mismatched pairs' using errcode='23514'; end if;
-  field_name:=case kind when 'multiple-answer' then 'correctOptionIds' when 'sentence-order' then 'correctOrder' else 'correctMatches' end;
+  if kind='gapped-text' then
+   slot_count:=cardinality(string_to_array(e.envelope->>'prompt','___'))-1;
+   if slot_count not between 2 and 4 or strpos(e.envelope->>'prompt','____')>0 or jsonb_array_length(opts)<=slot_count
+   then raise exception 'invalid gapped text count' using errcode='23514'; end if;
+  end if;
+  field_name:=case kind when 'multiple-answer' then 'correctOptionIds' when 'sentence-order' then 'correctOrder' when 'gapped-text' then 'correctGaps' else 'correctMatches' end;
   key_vector:=k->field_name;
   if not(k ?& array['exerciseId','version','type',field_name]) or (k-array['exerciseId','version','type',field_name])<>'{}'::jsonb
    or jsonb_typeof(key_vector) is distinct from 'array'
   then raise exception 'invalid structured key' using errcode='23514'; end if;
   if jsonb_array_length(key_vector) not between 1 and jsonb_array_length(opts)
-   or (kind<>'multiple-answer' and jsonb_array_length(key_vector)<>jsonb_array_length(opts))
+   or (kind in ('sentence-order','matching') and jsonb_array_length(key_vector)<>jsonb_array_length(opts))
+   or (kind='gapped-text' and jsonb_array_length(key_vector)<>slot_count)
    or exists(select 1 from jsonb_array_elements(key_vector) v where jsonb_typeof(v)<>'string'
       or not exists(select 1 from jsonb_array_elements(opts) o where o->>'id'=v#>>'{}'))
    or (select count(distinct v) from jsonb_array_elements(key_vector) v)<>jsonb_array_length(key_vector)

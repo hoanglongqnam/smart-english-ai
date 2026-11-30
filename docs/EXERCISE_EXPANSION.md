@@ -36,3 +36,6 @@ Multi-blank public prompt contains 2–4 nonoverlapping ___ markers, no choices;
 
 ## Cloze Choice integrated candidate
 2–4 slots, each 2–6 locally unique choice IDs; identical IDs across slots permitted. Private correctSlots vector bound to version and identity; deterministic all-or-nothing. Native select fields, independent staff approval and existing atomic persistence; no old content imported. Pending exact CI.
+
+## Gapped Text integrated candidate
+2–4 ordered gaps marked ___ in original text; shared pool of 3–6 sentences with at least one distractor. Each sentence ID is usable once; correctGaps is an exact ordered subset of the immutable published options. Native selects and deterministic all-or-nothing score; no partial credit, semantic inference or old content imported. Pending CI.

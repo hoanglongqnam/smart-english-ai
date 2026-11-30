@@ -6,7 +6,7 @@ import {studioEnabled,exerciseStudioOverview,studioErrorCode,type ExerciseStudio
 import {exerciseAction} from './actions';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
-const structuredLabels={ 'multiple-answer':'Chọn nhiều đáp án','sentence-order':'Sắp xếp câu','matching':'Nối cặp' };
+const structuredLabels={ 'multiple-answer':'Chọn nhiều đáp án','sentence-order':'Sắp xếp câu','matching':'Nối cặp','gapped-text':'Gapped Text' };
 const labels:Record<string,string>={draft:'Chờ duyệt',approved:'Đã duyệt',rejected:'Đã từ chối',retired:'Đã thu hồi',unavailable:'Nguồn đã thu hồi'};
 const notices:Record<string,string>={ok:'Đã xử lý yêu cầu.',invalid:'Dữ liệu chưa hợp lệ.',forbidden:'Không có quyền thực hiện.',conflict:'Phiên bản hoặc trạng thái không phù hợp.',unavailable:'Chức năng chưa sẵn sàng.'};
 export default async function Exercises({searchParams}:{searchParams:Promise<{status?:string}>}){
@@ -35,9 +35,9 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
  {kind==='matching'&&<label>Vế trái (mỗi dòng một mục)<textarea name="leftItems" required maxLength={1806} rows={4}/></label>}
  <label>{kind==='matching'?'Vế phải (mỗi dòng một mục)':'Các mục (mỗi dòng một mục)'}<textarea name="items" required maxLength={1806} rows={5}/></label>
- <p>Nhập 2–6 mục theo thứ tự hiển thị, không để thứ tự đáp án quá dễ đoán. Đánh số từ 1.</p>
- <label>Chỉ số đáp án<input name="solution" required maxLength={32} placeholder={kind==='multiple-answer'?'1 3':'2 1 3'}/></label>
- <p>{kind==='multiple-answer'?'Các số đúng, cách nhau bằng khoảng trắng.':kind==='matching'?'Chỉ số vế phải tương ứng với từng vế trái, theo thứ tự từ trên xuống.':'Thứ tự đúng của toàn bộ mục, cách nhau bằng khoảng trắng.'}</p>
+ <p>{kind==='gapped-text'?'Đánh dấu 2–4 khoảng trống bằng ___. Nhập các câu theo từng dòng, tối đa 6 câu, có ít nhất một câu nhiễu.':'Nhập 2–6 mục theo thứ tự hiển thị, không để thứ tự đáp án quá dễ đoán. Đánh số từ 1.'}</p>
+ <label>Chỉ số đáp án<input name="solution" required maxLength={32} placeholder={kind==='multiple-answer'?'1 3':kind==='gapped-text'?'2 1':'2 1 3'}/></label>
+ <p>{kind==='multiple-answer'?'Các số đúng, cách nhau bằng khoảng trắng.':kind==='matching'?'Chỉ số vế phải tương ứng với từng vế trái, theo thứ tự từ trên xuống.':kind==='gapped-text'?'Chỉ số câu đúng cho mỗi khoảng trống, theo thứ tự. Không dùng lại một câu.':'Thứ tự đúng của toàn bộ mục, cách nhau bằng khoảng trắng.'}</p>
  <button>Tạo câu hỏi nháp</button></form>)}
  {data.publications.length>0&&<form action={exerciseAction} aria-label="Tạo điền nhiều chỗ trống">
  <h3>Điền nhiều chỗ trống / Open Cloze</h3><input type="hidden" name="operation" value="multi-blank"/>
@@ -66,6 +66,7 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  {e.exercise.leftItems&&<p>Vế trái: {e.exercise.leftItems.map(o=>o.label).join(' / ')}</p>}
  {e.answerKey.correctOptionIds&&<p>Đáp án đúng: {e.answerKey.correctOptionIds.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' / ')}</p>}
  {e.answerKey.correctOrder&&<p>Thứ tự đúng: {e.answerKey.correctOrder.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' → ')}</p>}
+ {e.answerKey.correctGaps&&<p>Thứ tự câu điền: {e.answerKey.correctGaps.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' → ')}</p>}
  {e.answerKey.correctMatches&&<p>Cặp đúng: {e.answerKey.correctMatches.map((id,i)=>(e.exercise.leftItems?.[i]?.label??'')+' → '+(e.exercise.options.find(o=>o.id===id)?.label??'')).join(' / ')}</p>}
  {e.exercise.slots&&e.exercise.slots.map((slot,i)=><div key={i}><p>Ô {i+1}</p>{slot.map(o=><p key={o.id}>{o.label}{e.answerKey.correctSlots?.[i]===o.id?' (đúng)':''}</p>)}</div>)}
  {e.answerKey.acceptedSlots&&e.answerKey.acceptedSlots.map((answers,i)=><p key={i}>Ô {i+1}: {answers.join(' / ')}</p>)}
