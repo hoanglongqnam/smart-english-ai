@@ -51,6 +51,7 @@ jobs:
           curl -fsS http://127.0.0.1:3000/ | grep -q 'Foundation'
           curl -fsS http://127.0.0.1:3000/login | grep -q 'chưa được mở'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/today)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/studio)" = 404
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -79,6 +80,23 @@ jobs:
           git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
+      - name: Prepare Studio gateway migration candidate (isolated CI)
+        run: |
+          if ! compgen -G 'supabase/migrations/*_studio_gateway.sql' >/dev/null; then
+            npx --no-install supabase migration new --help
+            npx --no-install supabase migration new studio_gateway
+            file=$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' -print -quit)
+            test -n "$file"
+            cp supabase/drafts/studio_gateway.sql "$file"
+          fi
+          file=$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' -print -quit)
+          cmp supabase/drafts/studio_gateway.sql "$file"
+      - name: Export Studio gateway candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-studio-gateway
+          path: supabase/migrations/*_studio_gateway.sql
+          if-no-files-found: error
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -91,6 +109,8 @@ jobs:
           npx --no-install supabase test db
       - name: Auth and REST boundary
         run: node scripts/auth-smoke.mjs
+      - name: Studio gateway real Auth and concurrent publish
+        run: node scripts/studio-gateway-smoke.mjs
       - name: Stop local stack
         if: always()
         run: npx --no-install supabase stop --help && npx --no-install supabase stop
@@ -124,4 +144,5 @@ jobs:
           git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
           test ! -e supabase/migrations/20261130111628_publication_lifecycle.sql
+          git ls-files 'supabase/migrations/*_studio_gateway.sql' | grep -q .
           echo 'Batch 01 candidate gate; phase acceptance and hosted migration require separate review.'
