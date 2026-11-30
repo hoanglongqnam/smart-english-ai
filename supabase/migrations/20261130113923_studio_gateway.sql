@@ -292,4 +292,44 @@ revoke all on function private.learning_start(uuid,uuid,uuid) from public,anon,a
 revoke all on function private.learning_prepare(uuid,uuid,uuid,integer,uuid,text) from public,anon,authenticated,service_role;
 revoke all on function private.learning_commit(uuid,uuid,uuid,integer,uuid,text,uuid,boolean,text) from public,anon,authenticated,service_role;
 grant execute on function private.learning_start(uuid,uuid,uuid),private.learning_prepare(uuid,uuid,uuid,integer,uuid,text),private.learning_commit(uuid,uuid,uuid,integer,uuid,text,uuid,boolean,text) to smart_english_learning_gateway;
+
+
+-- Learner-safe projection. No key, response history, actor ID or private review fields.
+create function private.learning_list(p_actor uuid,p_auth_session uuid) returns jsonb
+language plpgsql security definer set search_path=pg_catalog as $$
+begin
+ perform private.learning_assert_actor(p_actor,p_auth_session);
+ return coalesce((select jsonb_agg(to_jsonb(q)) from
+ (select m.id,m.title,m.version,cardinality(m.exercise_ids) as "stepCount",
+ s.id as "sessionId",coalesce(s.step_index,0) as "stepIndex",s.completed_at is not null as completed
+ from private.mission_versions m left join private.mission_sessions s on s.mission_id=m.id and s.user_id=p_actor
+ where not exists(select 1 from private.exercise_versions e where e.id=any(m.exercise_ids)
+ and not exists(select 1 from public.content_active_publications a where a.revision_id=e.publication_id))
+ order by m.code,m.version desc limit 100) q),'[]'::jsonb);
+end
+$$;
+create function private.learning_state(p_actor uuid,p_auth_session uuid,p_session uuid) returns jsonb
+language plpgsql security definer set search_path=pg_catalog as $$
+declare s private.mission_sessions%rowtype; m private.mission_versions%rowtype; e private.exercise_versions%rowtype; a private.exercise_attempts%rowtype; passage text;
+begin
+ perform private.learning_assert_actor(p_actor,p_auth_session);
+ select * into s from private.mission_sessions where id=p_session and user_id=p_actor for share;
+ if not found then raise exception 'session ownership required' using errcode='42501'; end if;
+ select * into strict m from private.mission_versions where id=s.mission_id;
+ perform 1 from public.content_active_publications ap where ap.revision_id in
+ (select x.publication_id from private.exercise_versions x where x.id=any(m.exercise_ids)) order by ap.revision_id for share;
+ if exists(select 1 from private.exercise_versions x where x.id=any(m.exercise_ids) and not exists(select 1 from public.content_active_publications p where p.revision_id=x.publication_id))
+ then raise exception 'mission unavailable' using errcode='55000'; end if;
+ select * into a from private.exercise_attempts where session_id=s.id and resulting_revision=s.revision;
+ if s.completed_at is null then
+  select * into strict e from private.exercise_versions where id=m.exercise_ids[s.step_index+1];
+  select body into strict passage from public.content_publications where revision_id=e.publication_id;
+ end if;
+ return jsonb_build_object('sessionId',s.id,'title',m.title,'revision',s.revision,
+ 'stepIndex',s.step_index,'stepCount',cardinality(m.exercise_ids),'completed',s.completed_at is not null,
+ 'exercise',e.envelope,'passage',passage,'lastCorrect',a.correct);
+end
+$$;
+revoke all on function private.learning_list(uuid,uuid),private.learning_state(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.learning_list(uuid,uuid),private.learning_state(uuid,uuid,uuid) to smart_english_learning_gateway;
 commit;

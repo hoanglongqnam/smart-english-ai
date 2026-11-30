@@ -1,0 +1,61 @@
+import 'server-only';
+import postgres from 'postgres';
+import {configured} from '@/infrastructure/supabase/server';
+import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
+import {createAttemptService,type Actor,type Attempt} from './attempt-service.mjs';
+import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function validId(value:unknown):value is string{return typeof value==='string'&&uuid.test(value)}
+let connection:ReturnType<typeof postgres>|undefined;
+export function learningEnabled(){return process.env.ENABLE_LEARNING==='1'&&configured()&&Boolean(process.env.LEARNING_DB_URL)}
+function db(){
+ if(!learningEnabled())throw new Error('LEARNING_DISABLED');
+ const raw=process.env.LEARNING_DB_URL!;
+ const url=new URL(raw);
+ if(!/^postgres(ql)?:$/.test(url.protocol)||!/^smart_english_learning_login(?:\.[a-z0-9]+)?$/.test(decodeURIComponent(url.username))||!url.password||url.search)throw new Error('LEARNING_DB_CONFIG');
+ const local=process.env.LEARNING_DB_LOCAL_TEST==='1'&&!process.env.VERCEL&&['127.0.0.1','localhost'].includes(url.hostname);
+ return connection??=postgres(raw,{ssl:local?false:{rejectUnauthorized:true},prepare:false,max:2,connect_timeout:5,idle_timeout:10});
+}
+async function actor(){if(!learningEnabled())throw new Error('LEARNING_DISABLED');return verifiedActor()}
+export type MissionSummary={id:string;title:string;version:number;stepCount:number;sessionId:string|null;stepIndex:number;completed:boolean};
+export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null};
+export async function listMissions(){
+ const a=await actor(),sql=db();
+ const [{result}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;
+ if(!Array.isArray(result))throw new Error('LEARNING_RESULT');
+ return result;
+}
+export async function startMission(id:unknown){
+ if(!validId(id))throw new TypeError('invalid mission');
+ const a=await actor(),sql=db();
+ const [{result}]=await sql<{result:string}[]>`select private.learning_start(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
+ if(!validId(result))throw new Error('LEARNING_RESULT');
+ return result;
+}
+export async function missionState(id:unknown):Promise<MissionState>{
+ if(!validId(id))throw new TypeError('invalid session');
+ const a=await actor(),sql=db();
+ const [{result}]=await sql<{result:MissionState}[]>`select private.learning_state(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
+ if(!result||result.sessionId!==id||typeof result.completed!=='boolean'||!Number.isInteger(result.revision)||!Number.isInteger(result.stepIndex)||!Number.isInteger(result.stepCount))throw new Error('LEARNING_RESULT');
+ return {sessionId:result.sessionId,title:result.title,revision:result.revision,stepIndex:result.stepIndex,stepCount:result.stepCount,completed:result.completed,
+ exercise:result.completed?null:parseExercise(result.exercise),passage:result.completed?null:result.passage,lastCorrect:result.lastCorrect};
+}
+async function prepare(a:Actor,x:Attempt){
+ const sql=db();
+ const [{result}]=await sql<{result:unknown}[]>`select private.learning_prepare(${a.userId}::uuid,${a.sessionId}::uuid,${x.sessionId}::uuid,${x.expectedRevision}::integer,${x.idempotencyKey}::uuid,${x.response}::text) as result`;
+ return result;
+}
+async function commit(a:Actor,x:Attempt,s:{exerciseId:string;correct:boolean;modelVersion:string}){
+ const sql=db();
+ const [{result}]=await sql<{result:unknown}[]>`select private.learning_commit(${a.userId}::uuid,${a.sessionId}::uuid,${x.sessionId}::uuid,${x.expectedRevision}::integer,${x.idempotencyKey}::uuid,${x.response}::text,${s.exerciseId}::uuid,${s.correct}::boolean,${s.modelVersion}::text) as result`;
+ return result;
+}
+export const submitAttempt=createAttemptService({verifySession:actor,prepare,commit});
+export function learningError(error:unknown){
+ const code=typeof error==='object'&&error!==null&&'code' in error?String(error.code):'';
+ if(error instanceof Error&&error.message==='AUTH_REQUIRED')return 'auth';
+ if(code==='42501')return 'forbidden';
+ if(['55000','23505','P0002'].includes(code))return 'conflict';
+ if(error instanceof TypeError||['22023','22P02','23514'].includes(code))return 'invalid';
+ return 'unavailable';
+}

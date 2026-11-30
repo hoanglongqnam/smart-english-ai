@@ -1,0 +1,26 @@
+import {notFound,redirect} from 'next/navigation';
+import Link from 'next/link';
+import {randomUUID} from 'node:crypto';
+import {learningEnabled,missionState,learningError,validId,type MissionState} from '@/modules/missions/server';
+import {answerAction} from '../actions';
+export const dynamic='force-dynamic';
+export const runtime='nodejs';
+export default async function Mission({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{status?:string}>}){
+ if(!learningEnabled())notFound();
+ const {id}=await params;if(!validId(id))notFound();
+ let state:MissionState;
+ try{state=await missionState(id)}catch(e){if(learningError(e)==='auth')redirect('/login');return <main><h1>Nhiệm vụ không khả dụng</h1><p role="alert">Nội dung chưa sẵn sàng hoặc bạn không có quyền truy cập.</p><Link href="/learn">Về danh sách</Link></main>}
+ const status=(await searchParams).status;
+ return <main className="learning"><p className="eyebrow">ENGLISH QUEST · MISSION</p><h1>{state.title}</h1>
+ <p>{state.stepIndex}/{state.stepCount} bước hoàn thành</p><progress aria-label="Tiến độ nhiệm vụ" value={state.stepIndex} max={state.stepCount}/>
+ {status&&<p className="notice" role="alert">Chưa ghi nhận yêu cầu mới. Tiến độ hiện tại đã được tải lại.</p>}
+ {state.lastCorrect!==null&&<p role="status" className="notice">{state.lastCorrect?'Câu trước: chính xác.':'Câu trước: chưa chính xác. Cần luyện tập thêm.'}</p>}
+ {state.completed?<section className="tile"><h2>Hoàn thành nhiệm vụ!</h2><p>Đã ghi nhận tiến độ và 1 điểm tham gia. Kết quả này không xác định trình độ CEFR.</p></section>:
+ state.exercise&&<section><div className="tile"><h2>Đọc tình huống</h2><p className="studio-passage">{state.passage}</p><h2>{state.exercise.prompt}</h2>
+ <form action={answerAction}>
+ <input type="hidden" name="sessionId" value={id}/><input type="hidden" name="expectedRevision" value={state.revision}/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
+ {state.exercise.type==='single-choice'?<fieldset><legend>Chọn một đáp án</legend>{state.exercise.options.map(o=><label className="choice" key={o.id}><input type="radio" name="response" value={o.id} required/>{o.label}</label>)}</fieldset>:
+ <label>Câu trả lời<input name="response" required maxLength={500} autoComplete="off"/></label>}
+ <button>Gửi câu trả lời</button></form></div></section>}
+ <Link href="/learn">Về danh sách nhiệm vụ</Link></main>
+}
