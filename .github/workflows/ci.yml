@@ -76,9 +76,9 @@ jobs:
           cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
       - name: Verify committed publication lifecycle migration
         run: |
-          git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
+          git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
-          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
+          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -121,6 +121,7 @@ jobs:
           cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
           test ! -e supabase/migrations/20261130105236_curriculum_core.sql
           test ! -e supabase/migrations/20261130110558_content_studio_core.sql
-          git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
-          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
-          echo 'Phase 02B2a gate; hosted migration requires separate approval.'
+          git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
+          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
+          test ! -e supabase/migrations/20261130111628_publication_lifecycle.sql
+          echo 'Batch 01 candidate gate; phase acceptance and hosted migration require separate review.'
