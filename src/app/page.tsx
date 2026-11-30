@@ -50,7 +50,7 @@ export default function Home(){
         <div className={styles.art}>
           <div className={styles.orbit} aria-hidden="true"/>
           <Image src="/images/english-quest-hero.svg" alt="" width={640} height={580} loading="eager" fetchPriority="high" className={styles.heroImage}/>
-          <span className={styles.floatingTag} aria-hidden="true"><b>✦</b> Let's learn!</span>
+          <span className={styles.floatingTag} aria-hidden="true"><b>✦</b> Let&apos;s learn!</span>
         </div>
         <GrammarPreview/>
       </section>
