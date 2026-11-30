@@ -42,18 +42,20 @@
       "sha": "37112b2cbd8ece309c26c7fdb4dc0def99e215a1",
       "ciRunId": 46446651745,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "05A.mastery-evidence-adapter",
+      "sha": "632b0103eac8c850a5e302833d4ee1f5eb5c1fd2",
+      "ciRunId": 46449040405,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "05A.mastery-evidence-adapter",
+    "id": "05B.adaptive-planner",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "05B.adaptive-planner",
-      "scope": "Deterministic recommendation contract using evidence and prerequisites; no inferred CEFR, unsupported transfer or sensitive profiling; synthetic tests."
-    },
     {
       "id": "05C.fsrs-contract",
       "scope": "Audit lawful technical dependency and pinned FSRS scheduling contract; recall only, immutable review events, concurrent idempotency tests; no old data."
