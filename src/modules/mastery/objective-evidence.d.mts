@@ -1,0 +1,3 @@
+export const MAX_EVIDENCE_ROWS: number;
+export type ObjectiveEvidenceSummary = {model:'objective-evidence-v1';objectiveId:string;uniqueAttempts:number;counts:{independent:number;hinted:number;assisted:number;independentCorrect:number;independentIncorrect:number};coverage:{distinctExerciseVersions:number;correctOnly:number;incorrectOnly:number;mixed:number};mastery:'unknown';transfer:'unknown';status:'no-evidence'|'supported-evidence-only'|'independent-practice-evidence'};
+export function summarizeObjectiveEvidence(rows:unknown,scope:{learnerId:string;objectiveId:string}):ObjectiveEvidenceSummary;

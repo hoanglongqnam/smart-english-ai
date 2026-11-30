@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(76);
+select plan(85);
 insert into auth.users(id,email) values ('30000000-0000-4000-8000-000000000001','studio-author@example.invalid'),('30000000-0000-4000-8000-000000000002','studio-reviewer@example.invalid'),('30000000-0000-4000-8000-000000000003','studio-student@example.invalid');
 insert into private.user_roles(user_id,role) values ('30000000-0000-4000-8000-000000000001','editor'),('30000000-0000-4000-8000-000000000001','admin'),('30000000-0000-4000-8000-000000000002','admin'),('30000000-0000-4000-8000-000000000003','student');
 insert into private.content_sources(id,source_code,title,source_kind,source_version,rights_status,rights_evidence) values ('30000000-0000-4000-8000-000000000004','studio-original','Synthetic original','original','1','approved','Synthetic test rights only'),('30000000-0000-4000-8000-000000000008','studio-unverified','Unverified synthetic','reference','1','unverified',null);
@@ -59,6 +59,18 @@ select is((select count(*)::int from private.assessment_evidence),1,'one evidenc
 select is((select count(*)::int from private.mission_rewards),1,'one reward');
 select ok((select completed_at is not null from private.mission_sessions where id=current_setting('test.learning_session')::uuid),'mission completed');
 select throws_ok($$update private.exercise_attempts set correct=false$$,'55000',null,'attempt immutable');
+select ok(not has_function_privilege('authenticated','private.learning_objective_evidence(uuid,uuid,uuid)','EXECUTE'),'client evidence gateway denied');
+select ok(not has_function_privilege('service_role','private.learning_objective_evidence(uuid,uuid,uuid)','EXECUTE'),'service role evidence gateway denied');
+select ok(not has_function_privilege('smart_english_studio_gateway','private.learning_objective_evidence(uuid,uuid,uuid)','EXECUTE'),'studio cannot read evidence');
+select ok(not has_table_privilege('smart_english_learning_gateway','private.assessment_evidence','SELECT'),'no direct evidence table grant');
+set local role smart_english_learning_gateway;
+select is(jsonb_array_length(private.learning_objective_evidence('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000007')),1,'exact retry yields one evidence row');
+select is(private.learning_objective_evidence('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000007')->0,jsonb_build_object('attemptId',(current_setting('test.learning_receipt')::jsonb)->>'attemptId','learnerId','30000000-0000-4000-8000-000000000003'::uuid,'objectiveId','30000000-0000-4000-8000-000000000007'::uuid,'exerciseVersionId','50000000-0000-4000-8000-000000000001'::uuid,'support','independent','correct',true),'evidence minimal exact binding');
+select throws_ok($$select private.learning_objective_evidence('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000007')$$,'42501',null,'wrong auth session denied evidence');
+select throws_ok($$select private.learning_objective_evidence('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003',null)$$,'22023',null,'null objective denied');
+select is(private.learning_objective_evidence('30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000099'::uuid),'[]'::jsonb,'unseen objective returns empty without existence leak');
+reset role;
+
 
 select lives_ok($$select private.exercise_retire('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001','Synthetic withdrawal')$$,'admin retires approved exercise');
 select lives_ok($$select private.exercise_retire('30000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000001','Synthetic withdrawal')$$,'retirement retry is idempotent');

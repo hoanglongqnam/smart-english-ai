@@ -4,6 +4,7 @@ import {configured} from '@/infrastructure/supabase/server';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
 import {createAttemptService,type Actor,type Attempt} from './attempt-service.mjs';
 import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
+import {summarizeObjectiveEvidence} from '../mastery/objective-evidence.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function validId(value:unknown):value is string{return typeof value==='string'&&uuid.test(value)}
 let connection:ReturnType<typeof postgres>|undefined;
@@ -19,6 +20,13 @@ function db(){
 async function actor(){if(!learningEnabled())throw new Error('LEARNING_DISABLED');return verifiedActor()}
 export type MissionSummary={id:string;title:string;version:number;stepCount:number;sessionId:string|null;stepIndex:number;completed:boolean};
 export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null};
+// Server-only candidate. No route or client action exposes this projection.
+export async function objectiveEvidenceSummary(objectiveId:unknown){
+ if(!validId(objectiveId))throw new TypeError('invalid objective');
+ const id=objectiveId.toLowerCase(),a=await actor(),sql=db();
+ const [{result}]=await sql<{result:unknown}[]>`select private.learning_objective_evidence(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
+ return summarizeObjectiveEvidence(result,{learnerId:a.userId.toLowerCase(),objectiveId:id});
+}
 export async function listMissions(){
  const a=await actor(),sql=db();
  const [{result}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;

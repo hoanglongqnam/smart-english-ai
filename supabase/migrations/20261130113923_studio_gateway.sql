@@ -651,4 +651,32 @@ end
 $$;
 revoke all on function private.exercise_studio_call(uuid,uuid,jsonb) from public,anon,authenticated,service_role;
 grant execute on function private.exercise_studio_call(uuid,uuid,jsonb) to smart_english_studio_gateway;
+
+-- Phase 05A: internal, session-bound, bounded objective snapshot.
+-- One SELECT snapshot; never present a truncated result as complete.
+create function private.learning_objective_evidence(p_actor uuid,p_auth_session uuid,p_objective uuid) returns jsonb
+language plpgsql security definer set search_path=pg_catalog as $$
+declare result jsonb;
+begin
+ perform private.learning_assert_actor(p_actor,p_auth_session);
+ if p_objective is null then raise exception 'invalid objective' using errcode='22023'; end if;
+ select coalesce(jsonb_agg(to_jsonb(q) order by q."attemptId"),'[]'::jsonb) into result
+ from (
+  select a.id as "attemptId",s.user_id as "learnerId",ev.objective_id as "objectiveId",
+   x.id as "exerciseVersionId",ev.support,ev.correct
+  from private.mission_sessions s
+  join private.exercise_attempts a on a.session_id=s.id
+  join private.assessment_evidence ev on ev.attempt_id=a.id
+  join private.exercise_versions x on x.id=a.exercise_id
+  join private.content_revisions cr on cr.id=x.publication_id and cr.objective_id=ev.objective_id
+  where s.user_id=p_actor and ev.objective_id=p_objective
+  order by a.id limit 10001
+ ) q;
+ if jsonb_array_length(result)>10000 then raise exception 'objective snapshot exceeds limit' using errcode='54000'; end if;
+ return result;
+end
+$$;
+revoke all on function private.learning_objective_evidence(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function private.learning_objective_evidence(uuid,uuid,uuid) to smart_english_learning_gateway;
+
 commit;

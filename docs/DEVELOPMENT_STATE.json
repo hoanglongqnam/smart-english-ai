@@ -36,18 +36,20 @@
       "sha": "25d9e9d76c2ccfed57fdebce782c6b3e75f7fd91",
       "ciRunId": 46443715326,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "05A.mastery-evidence-core",
+      "sha": "37112b2cbd8ece309c26c7fdb4dc0def99e215a1",
+      "ciRunId": 46446651745,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "05A.mastery-evidence-core",
+    "id": "05A.mastery-evidence-adapter",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "05A.mastery-evidence-adapter",
-      "scope": "Integrate trusted session-bound objective evidence read projection in isolated lab; immutable attempt ownership and objective binding, no direct client grants; concurrency and replay tests."
-    },
     {
       "id": "05B.adaptive-planner",
       "scope": "Deterministic recommendation contract using evidence and prerequisites; no inferred CEFR, unsupported transfer or sensitive profiling; synthetic tests."

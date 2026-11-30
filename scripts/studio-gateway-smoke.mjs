@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import postgres from 'postgres';
 import {browserAcceptance} from './browser-acceptance.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
+import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
 const st=JSON.parse(execFileSync('npx',['--no-install','supabase','status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const api=st.API_URL??st.api_url,key=st.PUBLISHABLE_KEY??st.ANON_KEY??st.publishable_key??st.anon_key;
 const dbUrl=new URL(st.DB_URL??st.db_url);
@@ -122,15 +123,38 @@ try{
  const next=await state(learner,sessionId);
  assert.equal(next.revision,1);assert.equal(next.stepIndex,1);assert.equal(next.lastCorrect,true);assert.deepEqual(next.exercise,second);
  // Different keys racing on the same revision: exactly one accepted response.
+ async function evidence(user,objectiveId=objective){
+  const [{result}]=await learning`select private.learning_objective_evidence(${user.id}::uuid,${user.session}::uuid,${objectiveId}::uuid) as result`;
+  return summarizeObjectiveEvidence(result,{learnerId:user.id,objectiveId});
+ }
+ await assert.rejects(learning`select * from private.assessment_evidence`,denied);
+ await assert.rejects(evidence({...learner,session:peer.session}),denied);
+ assert.equal((await evidence(peer)).uniqueAttempts,0);
+ assert.equal((await evidence(learner)).uniqueAttempts,1);
  const finalA={sessionId,expectedRevision:1,idempotencyKey:crypto.randomUUID(),response:'Turn right.'};
  const finalB={...finalA,idempotencyKey:crypto.randomUUID()};
+ const readDuring=Promise.all(Array.from({length:8},()=>evidence(learner)));
  const results=await Promise.allSettled([submit(finalA),submit(finalB)]);
+ for(const snapshot of await readDuring){
+  assert.ok([1,2].includes(snapshot.uniqueAttempts));
+  assert.equal(snapshot.uniqueAttempts,snapshot.counts.independent);
+  assert.equal(snapshot.counts.independentCorrect,1);
+  assert.equal(snapshot.counts.independentIncorrect,snapshot.uniqueAttempts-1);
+ }
  assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
  const rejected=results.find(x=>x.status==='rejected');assert.equal(rejected.reason.code,'55000');
  const winner=results[0].status==='fulfilled'?finalA:finalB;
  const finalReceipt=results.find(x=>x.status==='fulfilled').value;
  assert.equal(finalReceipt.correct,false);assert.equal(finalReceipt.completed,true);
  assert.deepEqual(await submit(winner),finalReceipt);
+ const summary=await evidence(learner);
+ assert.equal(summary.uniqueAttempts,2);
+ assert.equal(summary.coverage.distinctExerciseVersions,2);
+ assert.equal(summary.counts.independentCorrect,1);
+ assert.equal(summary.counts.independentIncorrect,1);
+ assert.equal(summary.mastery,'unknown');
+ assert.equal((await evidence(peer)).uniqueAttempts,0);
+ console.log('Mastery objective evidence: exact retries, scoped ownership and concurrent snapshot PASS');
  const finished=await state(learner,sessionId);assert.equal(finished.completed,true);assert.equal(finished.stepIndex,2);assert.equal(finished.exercise,null);assert.equal(finished.lastCorrect,false);
  const [counts]=await admin`select (select count(*)::int from private.exercise_attempts where session_id=${sessionId}) as attempts,
  (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sessionId}) as evidence,
@@ -155,6 +179,7 @@ try{
  const [{n:peerAttempts}]=await admin`select count(*)::int as n from private.exercise_attempts where session_id=${peerSession}`;assert.equal(peerAttempts,0);
  await admin`delete from private.user_roles where user_id=${learner.id} and role='student'`;
  await assert.rejects(list(learner),denied);
+ await assert.rejects(evidence(learner),denied);
  console.log('Learning withdrawal between prepare/commit, ownership and role revocation PASS');
 
  visible=await req(path,{token:learner.token});assert.equal(visible.status,200);assert.equal(visible.data.length,0);
