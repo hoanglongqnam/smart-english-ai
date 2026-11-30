@@ -8,18 +8,40 @@ const choice={id:'sample-exercise',version:1,type:'single-choice',prompt:'Select
 const short={...choice,type:'short-answer',prompt:'Complete: Go ___.',options:[]};
 for(const [taskKind,config] of Object.entries(TASK_KINDS)){
  test('variant '+taskKind+' retains the canonical scorer and safe envelope',()=>{
-  const exercise={...(config.interaction==='single-choice'?choice:short),taskKind,...(taskKind==='true-false'?{options:[{id:'true',label:'True'},{id:'false',label:'False'}]}:{})};
+  // Exhaustive interaction-specific fixtures. Keep the registry-wide test
+  // fail-closed when a future interaction lacks a fixture.
+  let exercise,key,response,wrong;
+  const binding={exerciseId:choice.id,version:1,type:config.interaction};
+  switch(config.interaction){
+   case 'single-choice': {
+    exercise={...choice,taskKind,...(taskKind==='true-false'?{options:[{id:'true',label:'True'},{id:'false',label:'False'}]}:{})};
+    response=exercise.options[0].id;wrong=exercise.options[1].id;
+    key={...binding,correctOptionId:response};
+    break;
+   }
+   case 'short-answer': {
+    exercise={...short,taskKind,...(taskKind==='trios'?{prompt:'Please ___ the door. The shop will ___ at nine. Can you ___ this file?'}:{})};
+    response=taskKind==='trios'?'open':'straight';wrong='wrong';
+    key={...binding,acceptedAnswers:[response]};
+    break;
+   }
+   case 'multi-blank': {
+    exercise={...short,type:'multi-blank',taskKind,prompt:'Go ___ and turn ___.'};
+    response=JSON.stringify(['straight','left']);wrong=JSON.stringify(['left','straight']);
+    key={...binding,acceptedSlots:[['straight','ahead'],['left']]};
+    break;
+   }
+   default: assert.fail('Missing fixture for interaction '+config.interaction);
+  }
   assert.equal(parseExercise(exercise).taskKind,taskKind);
-  const response=exercise.type==='single-choice'?exercise.options[0].id:'straight';
-  const key={exerciseId:exercise.id,version:1,type:exercise.type,...(exercise.type==='single-choice'?{correctOptionId:response}:{acceptedAnswers:[response]})};
   assert.equal(scoreExercise(exercise,key,response).correct,true);
-  assert.equal(scoreExercise(exercise,key,exercise.type==='single-choice'?exercise.options[1].id:'wrong').correct,false);
+  assert.equal(scoreExercise(exercise,key,wrong).correct,false);
   assert.equal(diagnose({type:exercise.type,correct:false,support:'independent'}).proficiencyClaim,null);
   assert.throws(()=>parseExercise({...exercise,answerKey:key}));
  });
 }
 test('reject unknown, mismatched or malformed pedagogical variants',()=>{
- for(const e of [{...choice,taskKind:'unreviewed'},{...choice,taskKind:'word-form'},{...choice,taskKind:'true-false'},{...short,taskKind:'fill-in-blank',prompt:'No blank'},{...short,taskKind:'fill-in-blank',prompt:'___ and ___'},{...short,taskKind:'fill-in-blank',prompt:'____'},{...short,taskKind:null}])assert.throws(()=>parseExercise(e));
+ for(const e of [{...choice,taskKind:'unreviewed'},{...choice,taskKind:'word-form'},{...choice,taskKind:'true-false'},{...short,taskKind:'fill-in-blank',prompt:'No blank'},{...short,taskKind:'fill-in-blank',prompt:'___ and ___'},{...short,taskKind:'fill-in-blank',prompt:'____'},{...short,taskKind:'trios',prompt:'Only ___ once.'},{...short,taskKind:'open-cloze'},{...short,type:'multi-blank',taskKind:'open-cloze',prompt:'Only ___ once.'},{...short,taskKind:null}])assert.throws(()=>parseExercise(e));
 });
 test('legacy envelopes remain unchanged and six options supported',()=>{
  assert.deepEqual(parseExercise(choice),choice);
