@@ -55,7 +55,7 @@ export function studioErrorCode(error:unknown){
 export type ExerciseStudioOverview={
  role:'admin'|'editor';
  publications:{id:string;title:string;version:number}[];
- exercises:{id:string;code:string;version:number;own:boolean;status:string;exercise:{type:string;taskKind?:TaskKind;prompt:string;options:{id:string;label:string}[];leftItems?:{id:string;label:string}[]};answerKey:{correctOptionId?:string;acceptedAnswers?:string[];acceptedSlots?:string[][];correctOptionIds?:string[];correctOrder?:string[];correctMatches?:string[]}}[];
+ exercises:{id:string;code:string;version:number;own:boolean;status:string;exercise:{type:string;taskKind?:TaskKind;prompt:string;options:{id:string;label:string}[];leftItems?:{id:string;label:string}[];slots?:{id:string;label:string}[][]};answerKey:{correctOptionId?:string;acceptedAnswers?:string[];acceptedSlots?:string[][];correctSlots?:string[];correctOptionIds?:string[];correctOrder?:string[];correctMatches?:string[]}}[];
  missions:{id:string;code:string;version:number;title:string;stepCount:number;available:boolean}[];
 };
 async function exerciseCall(command:unknown){

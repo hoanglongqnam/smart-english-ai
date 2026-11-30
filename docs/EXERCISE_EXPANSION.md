@@ -33,3 +33,6 @@ Multiple-answer uses correctOptionIds and compares exact set; sentence-order use
 
 ## Multi-blank and reviewed text variants (candidate)
 Multi-blank public prompt contains 2–4 nonoverlapping ___ markers, no choices; private acceptedSlots array aligns with marker order. Each slot has 1–8 approved alternative texts, max 60 characters; response JSON array has exactly one string per slot, max total encoded 500 chars. Open Cloze uses same engine. Trios is one shared short answer for three ___ markers, not three independent scores. Transformation/combining/proofreading are reviewed whole-text variants; no automated semantic equivalence claims. Cloze-choice requires separate per-slot choice schema and is not implemented here. 
+
+## Cloze Choice integrated candidate
+2–4 slots, each 2–6 locally unique choice IDs; identical IDs across slots permitted. Private correctSlots vector bound to version and identity; deterministic all-or-nothing. Native select fields, independent staff approval and existing atomic persistence; no old content imported. Pending exact CI.

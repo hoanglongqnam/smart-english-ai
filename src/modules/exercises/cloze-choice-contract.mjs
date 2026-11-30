@@ -1,4 +1,4 @@
-// Candidate only: not in the live renderer registry or persistence gateway.
+// Per-slot choices with strict public envelope and private ordered key.
 import {blankCount} from './multi-blank-contract.mjs';
 import {validateStructuredItems} from './structured-contract.mjs';
 
@@ -32,13 +32,17 @@ function validateSelections(e,value){
 
 // Ordered slot-local IDs, not a global option set. Same ID may occur in different slots.
 // No partial credit, semantic judgement, or public answer key.
-export function scoreClozeChoice(publicExercise,privateKey,response){
+export function validateClozeChoiceKey(publicExercise,privateKey){
   const e=parseClozeChoice(publicExercise);
   if(!exact(privateKey,['exerciseId','version','type','correctSlots'])||
      privateKey.exerciseId!==e.id||privateKey.version!==e.version||privateKey.type!==e.type){
     throw new TypeError('invalid cloze choice key binding');
   }
-  const expected=validateSelections(e,privateKey.correctSlots);
+  return validateSelections(e,privateKey.correctSlots);
+}
+export function scoreClozeChoice(publicExercise,privateKey,response){
+  const e=parseClozeChoice(publicExercise);
+  const expected=validateClozeChoiceKey(e,privateKey);
   if(typeof response!=='string'||!response.trim()||response.length>500)throw new TypeError('invalid response');
   let actual;
   try{actual=JSON.parse(response)}catch{throw new TypeError('invalid cloze choice JSON')}

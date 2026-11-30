@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseClozeChoice,scoreClozeChoice} from '../src/modules/exercises/cloze-choice-contract.mjs';
+import {scoreExercise} from '../src/modules/exercises/scoring-core.mjs';
+import {diagnose} from '../src/modules/exercises/diagnostic-core.mjs';
 import {parseExercise} from '../src/modules/exercises/renderer-contract.mjs';
 
 const item=(id,label)=>({id,label});
@@ -39,6 +41,10 @@ test('parsed options are deeply immutable and disconnected from caller',()=>{
   assert.throws(()=>p.slots[0][0].label='mutated');
   assert.throws(()=>p.slots.push([]));
 });
-test('candidate is not enabled in current production registry',()=>{
-  assert.throws(()=>parseExercise(exercise));
+test('integrated renderer, scorer and diagnostics share the cloze contract',()=>{
+  assert.deepEqual(parseExercise(exercise),parseClozeChoice(exercise));
+  assert.equal(scoreExercise(exercise,key,'["across","left"]').correct,true);
+  assert.equal(scoreExercise(exercise,key,'["under","left"]').correct,false);
+  assert.throws(()=>scoreExercise(exercise,key,'["left","across"]'));
+  assert.equal(diagnose({type:exercise.type,correct:false,support:'independent'}).proficiencyClaim,null);
 });

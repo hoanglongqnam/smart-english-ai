@@ -48,6 +48,17 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
  <p>Dùng 2–4 dấu ___ trong câu hoặc đoạn văn theo thứ tự. Mỗi ô có 1–8 đáp án được chấp nhận, mỗi đáp án tối đa 60 ký tự. Mỗi dòng là một đáp án.</p>
  {[1,2,3,4].map(i=><label key={i}>Đáp án ô {i}<textarea name={'slot'+i} required={i<=2} maxLength={488} rows={3}/></label>)}
+ <button>Tạo câu hỏi nháp</button></form>}
+ {data.publications.length>0&&<form action={exerciseAction} aria-label="Tạo Cloze Choice">
+ <h3>Cloze Choice – chọn đáp án theo từng ô</h3><input type="hidden" name="operation" value="cloze-choice"/>
+ <label htmlFor="cloze-choice-publication">Nội dung nguồn</label><select id="cloze-choice-publication" name="publicationId" required>{data.publications.map(p=><option key={p.id} value={p.id}>{p.title} · v{p.version}</option>)}</select>
+ <label>Mã câu hỏi<input name="code" required maxLength={80} pattern={"[a-z0-9][a-z0-9\\-]{1,79}"}/></label>
+ <label>Phiên bản<input name="version" type="number" required min={1} max={2147483647} defaultValue={1}/></label>
+ <label>Câu hỏi<textarea name="prompt" required maxLength={1000}/></label>
+ <p>Dùng 2–4 dấu ___; mỗi ô có 2–6 lựa chọn, mỗi dòng một lựa chọn.</p>
+ {[1,2,3,4].map(i=><label key={i}>Lựa chọn ô {i}<textarea name={'choices'+i} required={i<=2} maxLength={1806} rows={4}/></label>)}
+ <label>Chỉ số đáp án<input name="solution" required maxLength={32} placeholder="2 1"/></label>
+ <p>Nhập một chỉ số đúng cho mỗi ô, theo thứ tự, cách nhau bằng khoảng trắng.</p>
  <button>Tạo câu hỏi nháp</button></form>}</section>
  <section><h2>Hàng đợi câu hỏi</h2><p>Tối đa 100 phiên bản theo quyền truy cập.</p><div className="studio-list">
  {data.exercises.map(e=><article className="tile" key={e.id}><p className="eyebrow">{e.code} · v{e.version} · {labels[e.status]??e.status}</p><h3>{e.exercise.prompt}</h3>{e.exercise.taskKind&&<p>{TASK_KINDS[e.exercise.taskKind]?.label}</p>}
@@ -56,6 +67,7 @@ export default async function Exercises({searchParams}:{searchParams:Promise<{st
  {e.answerKey.correctOptionIds&&<p>Đáp án đúng: {e.answerKey.correctOptionIds.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' / ')}</p>}
  {e.answerKey.correctOrder&&<p>Thứ tự đúng: {e.answerKey.correctOrder.map(id=>e.exercise.options.find(o=>o.id===id)?.label).join(' → ')}</p>}
  {e.answerKey.correctMatches&&<p>Cặp đúng: {e.answerKey.correctMatches.map((id,i)=>(e.exercise.leftItems?.[i]?.label??'')+' → '+(e.exercise.options.find(o=>o.id===id)?.label??'')).join(' / ')}</p>}
+ {e.exercise.slots&&e.exercise.slots.map((slot,i)=><div key={i}><p>Ô {i+1}</p>{slot.map(o=><p key={o.id}>{o.label}{e.answerKey.correctSlots?.[i]===o.id?' (đúng)':''}</p>)}</div>)}
  {e.answerKey.acceptedSlots&&e.answerKey.acceptedSlots.map((answers,i)=><p key={i}>Ô {i+1}: {answers.join(' / ')}</p>)}
  {e.answerKey.acceptedAnswers&&<p className="studio-passage">Đáp án: {e.answerKey.acceptedAnswers.join(' / ')}</p>}
  {data.role==='admin'&&!e.own&&e.status==='draft'&&<form action={exerciseAction}><input type="hidden" name="operation" value="review"/><input type="hidden" name="exerciseId" value={e.id}/><label htmlFor={'review-'+e.id}>Quyết định</label><select id={'review-'+e.id} name="decision"><option value="approve">Phê duyệt</option><option value="reject">Từ chối</option></select><label>Ghi chú<textarea name="note" required maxLength={1000}/></label><button>Duyệt câu hỏi</button></form>}

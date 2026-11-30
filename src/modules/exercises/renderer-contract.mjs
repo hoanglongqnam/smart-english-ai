@@ -1,12 +1,14 @@
+import {parseClozeChoice} from './cloze-choice-contract.mjs';
 import {validateMultiBlank} from './multi-blank-contract.mjs';
 import {STRUCTURED_TYPES,isStructured,validateStructuredItems} from './structured-contract.mjs';
 import {validateTaskKind} from './task-kinds.mjs';
 // Phase 03 draft: learner-visible exercise envelope. Never contains the answer key.
-export const EXERCISE_TYPES=Object.freeze(['single-choice','short-answer','multi-blank',...STRUCTURED_TYPES]);
+export const EXERCISE_TYPES=Object.freeze(['single-choice','short-answer','multi-blank','cloze-choice',...STRUCTURED_TYPES]);
 const code=/^[a-z0-9][a-z0-9-]{1,79}$/;
 const text=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 function exact(v,keys){return v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));}
 export function parseExercise(v){
+ if(v?.type==='cloze-choice')return parseClozeChoice(v);
  if(!exact(v,['id','version','type','prompt','options',...(v&&Object.hasOwn(v,'taskKind')?['taskKind']:[]),...(v?.type==='matching'?['leftItems']:[])])||typeof v.id!=='string'||!code.test(v.id)||!Number.isInteger(v.version)||v.version<1||v.version>2147483647||!EXERCISE_TYPES.includes(v.type)||!text(v.prompt,1000)||!Array.isArray(v.options))throw new TypeError('invalid exercise');
  if(v.type==='single-choice'){
   if(v.options.length<2||v.options.length>6)throw new TypeError('option count');

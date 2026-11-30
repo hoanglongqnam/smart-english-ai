@@ -1,3 +1,4 @@
+import {scoreClozeChoice} from './cloze-choice-contract.mjs';
 import {scoreMultiBlank} from './multi-blank-contract.mjs';
 import {isStructured,scoreStructured} from './structured-contract.mjs';
 // Pure server scoring candidate; do not import into client components.
@@ -13,6 +14,8 @@ export function scoreExercise(publicExercise,privateKey,response){
  if(e.type==='single-choice'){
   if(!e.options.some(o=>o.id===privateKey.correctOptionId)||!e.options.some(o=>o.id===response))throw new TypeError('invalid choice');
   correct=response===privateKey.correctOptionId;
+ }else if(e.type==='cloze-choice'){
+  return scoreClozeChoice(e,privateKey,response);
  }else if(e.type==='multi-blank'){
   correct=scoreMultiBlank(e,privateKey,response,normalize);
  }else if(isStructured(e.type)){

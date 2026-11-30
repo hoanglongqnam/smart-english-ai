@@ -116,15 +116,16 @@ create table private.exercise_versions (
  envelope jsonb not null,
  unique(code,version),
  check(jsonb_typeof(envelope)='object' and envelope ?& array['id','version','type','prompt','options']
- and (envelope-array['id','version','type','prompt','options','taskKind','leftItems'])='{}'::jsonb
+ and (envelope-array['id','version','type','prompt','options','taskKind','leftItems','slots'])='{}'::jsonb
  and ((envelope->>'type'='matching' and jsonb_typeof(envelope->'leftItems') is not distinct from 'array') or (envelope->>'type'<>'matching' and not(envelope ? 'leftItems')))
+ and ((envelope->>'type'='cloze-choice' and jsonb_typeof(envelope->'slots') is not distinct from 'array') or (envelope->>'type'<>'cloze-choice' and not(envelope ? 'slots')))
  and (not(envelope ? 'taskKind') or coalesce(jsonb_typeof(envelope->'taskKind')='string' and
  ((envelope->>'type'='single-choice' and envelope->>'taskKind' in ('true-false','odd-one-out','ipa-pronounced-differently','ipa-stressed-syllable')) or
  (envelope->>'type'='short-answer' and envelope->>'taskKind' in ('fill-in-blank','word-form','sentence-transformation','sentence-combining','proofreading','trios')) or
  (envelope->>'type'='multi-blank' and envelope->>'taskKind'='open-cloze')),false))
  and (envelope->>'id') is not distinct from code
  and (envelope->'version') is not distinct from to_jsonb(version)
- and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching','multi-blank'),false)
+ and coalesce(envelope->>'type' in ('single-choice','short-answer','multiple-answer','sentence-order','matching','multi-blank','cloze-choice'),false)
  and jsonb_typeof(envelope->'prompt')='string' and jsonb_typeof(envelope->'options')='array')
 );
 create index exercise_versions_publication_idx on private.exercise_versions(publication_id);
@@ -182,7 +183,7 @@ $$;
 -- still require an independent human reviewer; this is not a second scorer.
 create function private.exercise_validate_key(p_exercise uuid) returns void
 language plpgsql security invoker set search_path=pg_catalog as $$
-declare e private.exercise_versions%rowtype; k jsonb; opts jsonb; kind text; items jsonb; field_name text; key_vector jsonb; slot_count integer; slot_answers jsonb;
+declare e private.exercise_versions%rowtype; k jsonb; opts jsonb; kind text; items jsonb; field_name text; key_vector jsonb; slot_count integer; slot_answers jsonb; slot_index integer;
 begin
  select * into strict e from private.exercise_versions where id=p_exercise;
  select answer_key into strict k from private.exercise_answer_keys where exercise_id=p_exercise;
@@ -241,6 +242,32 @@ begin
       or not exists(select 1 from jsonb_array_elements(opts) o where o->>'id'=v#>>'{}'))
    or (select count(distinct v) from jsonb_array_elements(key_vector) v)<>jsonb_array_length(key_vector)
   then raise exception 'invalid structured key vector' using errcode='23514'; end if;
+ elsif kind='cloze-choice' then
+  slot_count:=cardinality(string_to_array(e.envelope->>'prompt','___'))-1;
+  if slot_count not between 2 and 4 or strpos(e.envelope->>'prompt','____')>0 or jsonb_array_length(opts)<>0
+   or jsonb_typeof(e.envelope->'slots') is distinct from 'array'
+   or not(k ?& array['exerciseId','version','type','correctSlots'])
+   or (k-array['exerciseId','version','type','correctSlots'])<>'{}'::jsonb
+   or jsonb_typeof(k->'correctSlots') is distinct from 'array'
+  then raise exception 'invalid cloze choice key' using errcode='23514'; end if;
+  key_vector:=k->'correctSlots';
+  if jsonb_array_length(e.envelope->'slots')<>slot_count or jsonb_array_length(key_vector)<>slot_count
+  then raise exception 'invalid cloze choice count' using errcode='23514'; end if;
+  for slot_index in 0..(slot_count-1) loop
+   items:=e.envelope->'slots'->slot_index;
+   if jsonb_typeof(items) is distinct from 'array' then raise exception 'invalid cloze slot' using errcode='23514'; end if;
+   if jsonb_array_length(items) not between 2 and 6 then raise exception 'invalid cloze item count' using errcode='23514'; end if;
+   if exists(select 1 from jsonb_array_elements(items) o where jsonb_typeof(o)<>'object')
+   then raise exception 'invalid cloze option object' using errcode='23514'; end if;
+   if exists(select 1 from jsonb_array_elements(items) o where not(o ?& array['id','label']) or (o-array['id','label'])<>'{}'::jsonb
+     or jsonb_typeof(o->'id') is distinct from 'string' or jsonb_typeof(o->'label') is distinct from 'string'
+     or o->>'id' !~ '^[a-z0-9][a-z0-9-]{1,23}$'
+     or char_length(btrim(o->>'label')) not between 1 and 300 or char_length(o->>'label')>300)
+    or (select count(distinct o->>'id') from jsonb_array_elements(items) o)<>jsonb_array_length(items)
+    or jsonb_typeof(key_vector->slot_index) is distinct from 'string'
+    or not exists(select 1 from jsonb_array_elements(items) o where o->>'id'=(key_vector->>slot_index))
+   then raise exception 'invalid cloze option or key' using errcode='23514'; end if;
+  end loop;
  elsif kind='multi-blank' then
   slot_count:=cardinality(string_to_array(e.envelope->>'prompt','___'))-1;
   if slot_count not between 2 and 4 or strpos(e.envelope->>'prompt','____')>0 or jsonb_array_length(opts)<>0

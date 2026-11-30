@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation';
 import {studioEnabled,studioErrorCode,executeExerciseStudioCommand} from '@/modules/studio/server';
 import {parseExercise} from '@/modules/exercises/renderer-contract.mjs';
+import {validateClozeChoiceKey} from '@/modules/exercises/cloze-choice-contract.mjs';
 import {validateSlotKey} from '@/modules/exercises/multi-blank-contract.mjs';
 import {isStructured,structuredKeyField,validateVector} from '@/modules/exercises/structured-contract.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,6 +28,19 @@ export async function exerciseAction(form:FormData){
    const taskKind=op==='boolean'?'true-false':v.taskKind;
    const exercise=parseExercise({id:v.code,version:version(v.version),type,prompt:v.prompt,options,...(taskKind?{taskKind}:{})});
    const answerKey=op!=='short'?{exerciseId:exercise.id,version:exercise.version,type,correctOptionId:v.correct}:{exerciseId:exercise.id,version:exercise.version,type,acceptedAnswers:v.answers.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)};
+   await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
+  }else if(op==='cloze-choice'){
+   const v=fields(form,['publicationId','code','version','prompt','choices1','choices2','choices3','choices4','solution']);
+   if(!uuid.test(v.publicationId)||!code.test(v.code))throw new TypeError('invalid binding');
+   const count=v.prompt.split('___').length-1;
+   if(count<2||count>4)throw new TypeError('invalid slot count');
+   const rows=[v.choices1,v.choices2,v.choices3,v.choices4];
+   if(rows.slice(count).some(x=>x.trim()))throw new TypeError('extra slot options');
+   const slots=rows.slice(0,count).map(row=>row.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map((label,i)=>({id:'item-'+(i+1),label})));
+   const exercise=parseExercise({id:v.code,version:version(v.version),type:op,prompt:v.prompt,options:[],slots});
+   if(!/^\s*[1-6](?:\s+[1-6])*\s*$/.test(v.solution))throw new TypeError('invalid indices');
+   const answerKey={exerciseId:exercise.id,version:exercise.version,type:op,correctSlots:v.solution.trim().split(/\s+/).map(x=>'item-'+x)};
+   validateClozeChoiceKey(exercise,answerKey);
    await executeExerciseStudioCommand({action:'submit',publicationId:v.publicationId,exercise,answerKey});
   }else if(op==='multi-blank'){
    const v=fields(form,['publicationId','code','version','prompt','taskKind','slot1','slot2','slot3','slot4']);
