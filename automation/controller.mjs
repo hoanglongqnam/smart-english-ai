@@ -1,5 +1,4 @@
 // Read-only decision engine. No repository, workflow, credential or production writes.
-import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 export const REQUIRED=Object.freeze(['contracts','app','database','release-gate']);
 const shaPattern=/^[a-f0-9]{40}$/;
@@ -48,24 +47,27 @@ async function api(path,token){
  if(!response.ok)throw new Error('GitHub HTTP '+response.status);
  return response.json();
 }
-async function main(){
- const s=validateState(JSON.parse(await readFile(new URL('../docs/DEVELOPMENT_STATE.json',import.meta.url),'utf8')));
- const token=process.env.GH_TOKEN;
- if(!token)throw new Error('GH_TOKEN required; read-only token sufficient. Never commit credentials.');
- const prefix='/repos/'+s.repository;
- const pr=await api(prefix+'/pulls/'+s.pullRequest,token);
+export async function inspectSnapshot(token,request=api){
+ if(!token)throw new Error('GH_TOKEN required; read-only token sufficient.');
+ const prefix='/repos/'+allowed;
+ const pr=await request(prefix+'/pulls/6',token);
  if(!shaPattern.test(pr.head?.sha))throw new Error('invalid PR head');
- const r=await api(prefix+'/actions/runs?head_sha='+pr.head.sha+'&event=pull_request&per_page=100',token);
- if(r.total_count>100)throw new Error('ambiguous run pagination');
- const candidate=(r.workflow_runs??[]).filter(x=>x.name==='Smart English CI'&&x.workflow_id===435492867&&x.head_sha===pr.head.sha&&x.event==='pull_request'&&Array.isArray(x.pull_requests)&&x.pull_requests.some(p=>p.number===s.pullRequest)).sort((a,b)=>b.id-a.id)[0];
+ const content=await request(prefix+'/contents/docs/DEVELOPMENT_STATE.json?ref='+pr.head.sha,token);
+ if(content.encoding!=='base64'||typeof content.content!=='string'||content.content.length>100000)throw new Error('invalid checkpoint transport');
+ const s=validateState(JSON.parse(Buffer.from(content.content,'base64').toString('utf8')));
+ const r=await request(prefix+'/actions/runs?head_sha='+pr.head.sha+'&event=pull_request&per_page=100',token);
+ if(r.total_count>100||!Array.isArray(r.workflow_runs))throw new Error('ambiguous run pagination');
+ const candidate=r.workflow_runs.filter(x=>x.name==='Smart English CI'&&x.workflow_id===435492867&&x.head_sha===pr.head.sha&&x.event==='pull_request'&&Array.isArray(x.pull_requests)&&x.pull_requests.some(p=>p.number===s.pullRequest)).sort((a,b)=>b.id-a.id)[0];
  let jobs=[];
  if(candidate?.status==='completed'&&candidate.conclusion==='success'&&positive(candidate.id)&&positive(candidate.run_attempt)){
-  const j=await api(prefix+'/actions/runs/'+candidate.id+'/attempts/'+candidate.run_attempt+'/jobs?per_page=100',token);
-  if(j.total_count>100)throw new Error('ambiguous job pagination');
+  const j=await request(prefix+'/actions/runs/'+candidate.id+'/attempts/'+candidate.run_attempt+'/jobs?per_page=100',token);
+  if(j.total_count>100||!Array.isArray(j.jobs))throw new Error('ambiguous job pagination');
   jobs=j.jobs;
  }
- const latest=await api(prefix+'/pulls/'+s.pullRequest,token);
+ const latest=await request(prefix+'/pulls/6',token);
  if(latest.head?.sha!==pr.head.sha)throw new Error('PR head changed during inspection');
- console.log(JSON.stringify(decide(s,{pr:latest,runs:r.workflow_runs,jobs}),null,2));
+ return {head:latest.head.sha,state:s,decision:decide(s,{pr:latest,runs:r.workflow_runs,jobs})};
 }
+export async function inspect(token,request=api){return (await inspectSnapshot(token,request)).decision;}
+async function main(){console.log(JSON.stringify(await inspect(process.env.GH_TOKEN),null,2));}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(e=>{console.error('HOLD:',e.message);process.exitCode=1;});
