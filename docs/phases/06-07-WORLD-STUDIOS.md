@@ -8,7 +8,7 @@ Owner GO: continued lab development after Batch 02 technical acceptance on eb411
 | 06B world | One original Hoi An-inspired scene, legal asset register, actual initial bytes <=3 MB |
 | 06C interaction | Accessible keyboard/touch controls, camera/NPC, no separate score |
 | 06D mission | Shared authenticated Mission Engine; equal progress, prompts and evidence in both modes, server revalidation |
-| 06E mobile | Real target-phone FPS >=30, LCP p75 <=2.5s, INP <=200ms, CLS <=0.1; measure rather than assume |
+| 06E mobile | Owner revised lab gate: integrated CI, production scene <=3 MB, mobile-emulated WebGL/interaction/fallback; physical phone and field metrics deferred to Phase 10/pilot |
 | 07A-D studios | Original content and skill rubrics; transcript/support distinctions; no unsupported AI assessment or voice storage; real speech provider Phase 08 |
 | 07E learning integration | Trusted catalog, clearance, evidence, FSRS review and API planner p95 <=1500ms; IPS unknown/experimental |
 | 07F integration | Full exact-head CI, 2D equivalence, accessibility, rights and security evidence; manual closeout |
@@ -35,3 +35,9 @@ Exact integrated 06B CI 46471117545 at ec58b2dbcc43dd70cc41e1d84baf0e6ec5e6e751 
 
 ### 06D candidate repair 1
 CI 46539324671 failed in database job before the integrated browser run: duplicate lexical declaration `const form` in browserAcceptance. Rename only the mission-specific locator to `missionForm`, preserving all existing assertions and gates. Contracts/app passed on the failed SHA; full exact-head CI must rerun. No integration checkpoint or other branch changes.
+
+## 06E stacked mobile performance candidate
+Exact 06D candidate CI 46541583996 at 228a0b38ac3f1fd1fc462f5e9e7559128c56b52a attempt 1 PASS 4/4, 138 contracts/212 pgTAP. New DPR cap, responsive scene height, finite optional frame pacing diagnostic and mobile-emulated browser regression; see 06E-MOBILE-PERFORMANCE.md. Physical phone, production bundle, representative LCP/INP/CLS and integrated checkpoint remain HOLD. No checkpoint advance until PC2 integrates prior candidates in order. No garden or homepage changes.
+
+## Owner decision — 2026-12-01: physical phone test deferred
+Owner explicitly authorizes skipping physical-phone acceptance for Batch 03 lab progression. CI 46545547758 attempt 1 at a4e00edcda0dc4ec87c94faba8bc6a0dfc8883b4 PASS 4/4, 141 contracts, 212 pgTAP, production lazy JavaScript 927,176 decoded bytes (budget 3,000,000), zero external scene assets, desktop mobile emulation 60 observed FPS (60 intervals, p95 16.8 ms), authenticated mission equivalence and context loss/fallback PASS. These are lab measurements, not physical-phone performance or field Core Web Vitals. Real-device testing is deferred to Phase 10/pilot readiness before real learner release, not recorded as PASS. For 06E lab closeout require exact integrated CI 4/4, production bytes gate, mobile-emulated interaction and fallback regression. PC2 remains sole integration writer; integrate 06C/06D/06E in order, reconcile current main preserving Garden and Homepage, and verify exact integrated CI before activating 07A. Shared engine reconciliation, privacy, rights, accessibility review, human release and other gates remain unchanged. No main/Cloud write or completed checkpoint recorded here.

@@ -11,8 +11,8 @@ async function run(enabled){
  let browser;
  try{
   let ready=false;
-  for(let i=0;i<60;i++){if(server.exitCode!==null)throw Error('dev server exited');try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{}await delay(1000);}
-  assert.ok(ready,'dev server ready');
+  for(let i=0;i<60;i++){if(server.exitCode!==null||server.signalCode!==null)throw Error('World Lab server exited');try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{}await delay(1000);}
+  assert.ok(ready,'World Lab server ready');
   browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
   const page=await browser.newPage();
   const scripts=[];page.on('request',request=>{if(request.url().includes('/_next/static/chunks/')&&request.url().includes('.js'))scripts.push(request.url());});
@@ -48,10 +48,15 @@ async function run(enabled){
   const bytes=await page.evaluate(async()=>{
    const entries=performance.getEntriesByType('resource').filter(e=>e.name.includes('/_next/static/chunks/')&&e.name.includes('.js'));
    const urls=[...new Set(entries.map(e=>e.name))];
-   return Object.fromEntries(await Promise.all(urls.map(async url=>[url,(await (await fetch(url)).arrayBuffer()).byteLength])));
+   return Object.fromEntries(await Promise.all(urls.map(async url=>{
+    const response=await fetch(url);
+    if(!response.ok)throw Error('Unable to measure a loaded JavaScript chunk');
+    return [url,(await response.arrayBuffer()).byteLength];
+   })));
   });
   const beforeUrls=new Set(scripts.slice(0,before3d));
   const added=Object.entries(bytes).filter(([url])=>!beforeUrls.has(url));
+  assert.ok(added.length>0&&added.every(([,size])=>Number.isSafeInteger(size)&&size>0),'complete decoded chunk byte measurement');
   const sceneBytes=added.reduce((sum,[,size])=>sum+size,0);
   assert.ok(sceneBytes>0,'lazy 3D code measurement');
   if(production)assert.ok(sceneBytes<=3_000_000,`production lazy 3D code bytes ${sceneBytes} exceed budget`);
@@ -67,11 +72,24 @@ async function run(enabled){
   await page.locator('[data-world-renderer="3d"] canvas').waitFor({state:'visible',timeout:30000});
   await page.getByRole('button',{name:'Dùng chế độ 2D'}).click();
   assert.equal(await page.locator('canvas').count(),0);
-  const touch=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  const touch=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:3});
   await touch.goto(base+'/world-lab');await touch.getByRole('button',{name:'Lantern street / Phố đèn lồng'}).tap();
   await touch.getByRole('button',{name:'Trò chuyện',exact:true}).tap();
   await touch.getByText('Hello! Would you like to see the lanterns?',{exact:true}).waitFor();
-  await touch.getByRole('button',{name:'Kết thúc trò chuyện'}).tap();await touch.close();
+  await touch.getByRole('button',{name:'Kết thúc trò chuyện'}).tap();
+  await touch.getByRole('button',{name:'Thử chế độ 3D'}).tap();
+  const mobileCanvas=touch.locator('[data-world-renderer="3d"] canvas');
+  await mobileCanvas.waitFor({state:'visible',timeout:30000});
+  const mobileDimensions=await mobileCanvas.evaluate(el=>({dpr:el.width/el.clientWidth,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+  assert.ok(mobileDimensions.dpr<=1.27,'renderer DPR cap');assert.equal(mobileDimensions.overflow,false,'small viewport horizontal overflow');
+  await touch.getByRole('button',{name:'Đo hiệu năng 3D'}).tap();
+  const report=touch.locator('[data-frame-report]');
+  await report.waitFor({state:'visible',timeout:15000});
+  const measured=JSON.parse(await report.getAttribute('data-frame-report'));
+  assert.equal(measured.samples,60);assert.ok(Number.isFinite(measured.observedFps)&&measured.observedFps>0);assert.ok(Number.isFinite(measured.p95Ms)&&measured.p95Ms>0);
+  console.log('World diagnostic on desktop mobile emulation (not physical phone acceptance): '+JSON.stringify(measured));
+  await touch.getByRole('button',{name:'Dùng chế độ 2D'}).tap();assert.equal(await mobileCanvas.count(),0);
+  await touch.close();
   const reduced=await browser.newPage({reducedMotion:'reduce'});
   await reduced.goto(base+'/world-lab');await reduced.getByRole('button',{name:'Thử chế độ 3D'}).click();
   await reduced.getByText(/giảm chuyển động/).waitFor();assert.equal(await reduced.locator('canvas').count(),0);await reduced.close();
@@ -82,7 +100,15 @@ async function run(enabled){
   console.log('World lab: disabled route, real WebGL2, context loss/retry, 2D, unavailable and reduced motion PASS; keyboard/touch, camera controls and shared dialogue PASS');
  }finally{
   await browser?.close();
-  if(server.pid)try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGTERM');}catch{}
+  if(server.pid&&server.exitCode===null&&server.signalCode===null){
+   try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGTERM');}catch{}
+   for(let i=0;i<50&&server.exitCode===null&&server.signalCode===null;i++)await delay(100);
+   if(server.exitCode===null&&server.signalCode===null){
+    try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGKILL');}catch{}
+    for(let i=0;i<50&&server.exitCode===null&&server.signalCode===null;i++)await delay(100);
+   }
+   assert.ok(server.exitCode!==null||server.signalCode!==null,'World Lab child must exit before next build/server');
+  }
  }
 }
 await run(false);

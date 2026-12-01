@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
+import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
 export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin}){
@@ -12,32 +13,51 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  assert.ok(!process.env.VERCEL,'isolated lab only');
  // Never attach to a leftover or unrelated server using stale test credentials.
  await new Promise((resolve,reject)=>{const probe=createServer();probe.once('error',reject);probe.listen(3001,'127.0.0.1',()=>probe.close(resolve));});
- const child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3001'],{
-  env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
+ // Use the same production build mode as deployment rather than an HMR server.
+ // NEXT_PUBLIC values must be supplied to the build and start process together.
+ const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1'},
-  stdio:'ignore',detached:true
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1'};
+ console.log('Building isolated authenticated production browser fixture');
+ try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
+ catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
+ // Reuse this exact build for the World Lab byte budget and mobile smoke.
+ // No second build/workflow; no development bundle used as release-size evidence.
+ console.log('Running World Lab acceptance against the isolated production build');
+ execFileSync(process.execPath,[fileURLToPath(new URL('./world-lab-smoke.mjs',import.meta.url))],{
+  env:{...labEnv,WORLD_LAB_PRODUCTION:'1',ENABLE_MISSION_WORLD_LAB:'0'},stdio:'inherit',timeout:180000
+ });
+ const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3001'],{
+  env:labEnv,stdio:'ignore',detached:true
  });
  let chrome;
  let stage='start';
  try{
   let ready=false;
   for(let i=0;i<90;i++){
-   if(child.exitCode!==null)throw new Error('Next dev exited');
+   if(child.exitCode!==null||child.signalCode!==null)throw new Error('Next production server exited');
    try{const r=await fetch(origin+'/api/health',{signal:AbortSignal.timeout(3000)});if(r.ok){ready=true;break}}catch{/* wait for startup */}
    await delay(1000);
   }
-  assert.ok(ready,'Next dev ready');
+  assert.ok(ready,'Next production server ready');
   chrome=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
   const context=()=>chrome.newContext({viewport:{width:390,height:844}});
   async function login(user){
    const ctx=await context(),page=await ctx.newPage();page.setDefaultTimeout(30000);
-   await page.goto(origin+'/login');
-   await page.getByLabel('Email',{exact:true}).fill(user.email);
-   await page.getByLabel('Mật khẩu',{exact:true}).fill(user.password);
-   await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
-   await page.waitForURL(origin+'/today');
-   await page.getByRole('heading',{name:'Hành trình hôm nay'}).waitFor();
+   // Record only allowlisted navigation paths/statuses. Never log cookies, request
+   // bodies, credentials, arbitrary query strings or raw application responses.
+   const navigation=[],loginPosts=[];
+   page.on('framenavigated',frame=>{if(frame===page.mainFrame()){const u=new URL(frame.url());if(u.origin===origin&&navigation.length<16){const error=u.searchParams.get('error');navigation.push({path:['/login','/today'].includes(u.pathname)?u.pathname:'other',error:['invalid','profile','unavailable'].includes(error)?error:null});}}});
+   page.on('response',response=>{const u=new URL(response.url());if(u.origin===origin&&u.pathname==='/login'&&response.request().method()==='POST'&&loginPosts.length<8)loginPosts.push(response.status());});
+   try{
+    const response=await page.goto(origin+'/login');
+    assert.equal(response?.status(),200);
+    await page.getByLabel('Email',{exact:true}).fill(user.email);
+    await page.getByLabel('Mật khẩu',{exact:true}).fill(user.password);
+    await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+    await page.waitForURL(origin+'/today');
+    await page.getByRole('heading',{name:'Hành trình hôm nay'}).waitFor();
+   }catch(error){console.error('Login diagnostic (allowlisted path/error and POST status): '+JSON.stringify({navigation,loginPosts}));throw error;}
    return {ctx,page};
   }
   stage='author draft';
