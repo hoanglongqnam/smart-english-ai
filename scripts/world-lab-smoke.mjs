@@ -95,7 +95,15 @@ async function run(enabled){
   console.log('World lab: disabled route, real WebGL2, context loss/retry, 2D, unavailable and reduced motion PASS; keyboard/touch, camera controls and shared dialogue PASS');
  }finally{
   await browser?.close();
-  if(server.pid)try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGTERM');}catch{}
+  if(server.pid&&server.exitCode===null&&server.signalCode===null){
+   try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGTERM');}catch{}
+   for(let i=0;i<50&&server.exitCode===null&&server.signalCode===null;i++)await delay(100);
+   if(server.exitCode===null&&server.signalCode===null){
+    try{if(process.platform==='win32')execFileSync('taskkill',['/pid',String(server.pid),'/t','/f'],{stdio:'ignore'});else process.kill(-server.pid,'SIGKILL');}catch{}
+    for(let i=0;i<50&&server.exitCode===null&&server.signalCode===null;i++)await delay(100);
+   }
+   assert.ok(server.exitCode!==null||server.signalCode!==null,'World Lab child must exit before next build/server');
+  }
  }
 }
 await run(false);
