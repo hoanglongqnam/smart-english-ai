@@ -505,7 +505,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await rp.getByRole('link',{name:'AI Companion — trợ giảng gợi mở',exact:true}).click();
   await rp.waitForURL(origin+'/companion');
   const lesson=rp.getByRole('region',{name:'Thói quen hằng ngày',exact:true});
-  assert.equal(await lesson.getByText('Mai walks to school every morning.',{exact:true}).count(),0);
+  assert.equal(await lesson.getByRole('paragraph').filter({hasText:/^Mai walks to school every morning\.$/}).count(),0);
   await lesson.getByRole('textbox').fill('Mai walk to school every morning.');
   await lesson.getByRole('button',{name:'Cho em gợi ý',exact:true}).click();
   await lesson.getByRole('heading',{name:'Gợi ý 1',exact:true}).waitFor();
@@ -515,7 +515,8 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await lesson.getByRole('textbox').fill('Mai walks to school every morning.');
   await lesson.getByRole('button',{name:'Xem câu mẫu',exact:true}).click();
   await lesson.getByRole('heading',{name:'Câu mẫu và giải thích',exact:true}).waitFor();
-  await lesson.getByText('Mai walks to school every morning.',{exact:true}).waitFor();
+  await lesson.getByRole('paragraph').filter({hasText:/^Mai walks to school every morning\.$/}).waitFor();
+  assert.equal(await lesson.getByRole('textbox').inputValue(),'Mai walks to school every morning.');
   assert.deepEqual(await listeningCounts(),beforeListening);
   await rp.getByRole('link',{name:'Về hành trình hôm nay',exact:true}).click();
   await rp.waitForURL(origin+'/today');
