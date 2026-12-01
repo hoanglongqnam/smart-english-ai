@@ -13,8 +13,8 @@ export function createMascotScene(host: HTMLElement, onUnavailable: () => void):
   renderer.toneMappingExposure = 1.04;
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1.6, 1.6, 1.8, -1.8, 0.1, 30);
-  camera.position.set(0.15, 0.25, 6);
-  camera.lookAt(0, 0.10, 0);
+  camera.position.set(0.15, 0.36, 6);
+  camera.lookAt(0, 0.02, 0);
   scene.add(new THREE.HemisphereLight(0xfff8e9, 0x365866, 1.75));
   function light(color: number, intensity: number, x: number, y: number, z: number) {
     const lamp = new THREE.DirectionalLight(color, intensity);
@@ -87,8 +87,34 @@ export function createMascotScene(host: HTMLElement, onUnavailable: () => void):
   const thruster=mesh(root,new THREE.CylinderGeometry(0.26,0.17,0.15,32),deep,0,-0.87,0);
   thruster.rotation.y=0.1;
   mesh(root,new THREE.TorusGeometry(0.167,0.025,10,32),cyan,0,-0.95,0).rotation.x=Math.PI/2;
-  const ring1=mesh(root,new THREE.TorusGeometry(0.34,0.019,8,48),hover,0,-1.10,0);ring1.rotation.x=Math.PI/2;
-  const ring2=mesh(root,new THREE.TorusGeometry(0.47,0.015,8,48),halo,0,-1.28,0);ring2.rotation.x=Math.PI/2;
+  // The energy source stays below the independently floating robot.
+  const lift = new THREE.Group();
+  lift.position.y=-1.39;
+  scene.add(lift);
+  const discMaterial=new THREE.MeshBasicMaterial({color:0x087c85,transparent:true,opacity:0.28,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+  const disc=mesh(lift,new THREE.CircleGeometry(0.45,48),discMaterial);
+  disc.rotation.x=-1.13;
+  const ring1=mesh(lift,new THREE.TorusGeometry(0.28,0.023,8,48),hover);
+  ring1.rotation.x=-1.13;
+  const ring2=mesh(lift,new THREE.TorusGeometry(0.48,0.022,8,48),halo);
+  ring2.rotation.x=-1.13;
+  mesh(lift,new THREE.TorusGeometry(0.13,0.025,8,32),cyan,0,0.015,0).rotation.x=-1.13;
+  ellipsoid(lift,cyan,0,0.025,0,0.10,0.047,0.10);
+  // A tapered plasma field connects the stationary source to the moving thruster.
+  const field = new THREE.Group();
+  scene.add(field);
+  const plasmaMaterial=new THREE.MeshBasicMaterial({color:0x0ab8b4,transparent:true,opacity:0.24,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+  const coreMaterial=new THREE.MeshBasicMaterial({color:0xc1fff3,transparent:true,opacity:0.76,depthWrite:false,toneMapped:false});
+  mesh(field,new THREE.CylinderGeometry(0.13,0.34,1,32,1,true),plasmaMaterial);
+  mesh(field,new THREE.CylinderGeometry(0.055,0.12,1,24),coreMaterial);
+  const motes=new THREE.Group();
+  scene.add(motes);
+  const moteGeometry=new THREE.SphereGeometry(0.026,10,8);
+  const liftMotes=Array.from({length:5},()=>mesh(motes,moteGeometry,cyan));
+  const nozzlePoint=new THREE.Vector3();
+  const basePoint=new THREE.Vector3(0,-1.35,0);
+  const axis=new THREE.Vector3();
+  const up=new THREE.Vector3(0,1,0);
 
   // A slim orbit and two energy nodes add depth without a bloom/postprocessing pass.
   const orbit = new THREE.Group();
@@ -105,7 +131,7 @@ export function createMascotScene(host: HTMLElement, onUnavailable: () => void):
   const startTime=performance.now();
   function pose(now:number) {
     const t=reduced.matches?0:(now-startTime)/1000;
-    root.position.y=Math.sin(t*1.7)*0.115;
+    root.position.y=0.13+Math.sin(t*1.7)*0.095;
     root.rotation.y=Math.sin(t*0.78)*0.16-0.08;
     root.rotation.z=Math.sin(t*1.12)*0.035;
     head.rotation.z=Math.sin(t*1.3)*0.045;
@@ -113,8 +139,29 @@ export function createMascotScene(host: HTMLElement, onUnavailable: () => void):
     arms[1].rotation.z=0.10-Math.sin(t*1.6)*0.12;
     const blink=!reduced.matches && t%5.4>5.18;
     eyes.forEach(eye=>{eye.scale.y=blink?0.018:0.142;});
-    ring1.scale.setScalar(1+0.10*Math.sin(t*2.3));
-    ring2.scale.setScalar(1+0.10*Math.sin(t*2.3-0.6));
+    ring1.scale.setScalar(1+0.07*Math.sin(t*2.0));
+    ring2.scale.setScalar(1+0.07*Math.sin(t*2.0-0.6));
+    discMaterial.opacity=0.25+0.05*Math.sin(t*1.7);
+    plasmaMaterial.opacity=0.24+0.04*Math.sin(t*1.7);
+    coreMaterial.opacity=0.73+0.07*Math.sin(t*1.7);
+    // Follow the exact moving nozzle without shifting the ground energy source.
+    nozzlePoint.set(0,-0.965,0);
+    root.localToWorld(nozzlePoint);
+    axis.subVectors(nozzlePoint,basePoint);
+    const length=axis.length();
+    field.position.copy(basePoint).addScaledVector(axis,0.5);
+    field.quaternion.setFromUnitVectors(up,axis.normalize());
+    field.scale.set(1,length,1);
+    liftMotes.forEach((mote,i)=>{
+      const progress=(t*0.36+i/liftMotes.length)%1;
+      const angle=i*2.4+t*1.15;
+      const radius=0.22*(1-progress)+0.035;
+      mote.position.copy(basePoint).lerp(nozzlePoint,progress);
+      mote.position.x+=Math.cos(angle)*radius;
+      mote.position.z+=Math.sin(angle)*radius;
+      // Fade in/out by size, keeping upward motion smooth and avoiding flashes.
+      mote.scale.setScalar(0.35+0.85*Math.sin(Math.PI*progress));
+    });
     // Gentle continuous pulses, no strobe. Reduced motion uses a static pose.
     hover.opacity=0.74+0.10*Math.sin(t*1.65);
     halo.opacity=0.65+0.10*Math.sin(t*1.65-0.8);
@@ -141,7 +188,7 @@ export function createMascotScene(host: HTMLElement, onUnavailable: () => void):
   function resize() {
     if(disposed||lost)return;
     const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
-    const half=Math.max(1.63,1.26*h/w);
+    const half=Math.max(1.76,1.36*h/w);
     camera.top=half;camera.bottom=-half;camera.left=-half*w/h;camera.right=half*w/h;
     camera.updateProjectionMatrix();renderer.setSize(w,h,false);
     draw(performance.now());
