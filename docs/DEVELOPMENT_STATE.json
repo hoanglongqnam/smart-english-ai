@@ -110,7 +110,7 @@
     },
     {
       "id": "06E.mobile-performance",
-      "scope": "Target-device benchmark of actual lazy renderer, scene bytes, context loss, responsiveness and 2D fallback; no desktop-only PASS for phone budget."
+      "scope": "Owner revised 2026-12-01: exact integrated CI, production lazy scene <=3 MB, mobile-emulated interaction, frame diagnostic and WebGL fallback. Physical phone and field metrics deferred to Phase 10/pilot; no real-device PASS claim."
     },
     {
       "id": "07A.reading-vocabulary",
