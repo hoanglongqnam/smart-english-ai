@@ -1,5 +1,5 @@
 # Phase 07A preflight — Reading & Vocabulary Studio
-Status: design preparation only; 07A activation remains HOLD until integrated 06E and physical phone evidence, or explicit Owner revised scope. Master Plan v1.0 unchanged. No new exercise bank, routes, dependencies or migration in this step.
+Status: design preparation only; 07A activation remains HOLD until integrated 06E under the Owner-approved revised lab scope and shared-engine integration review. Physical-phone acceptance is deferred to Phase 10/pilot readiness, not passed. Master Plan v1.0 unchanged. No new exercise bank, routes, dependencies or migration in this step.
 
 ## Sources and current branches
 - Batch 03 candidate baseline 63e9606e062ec854bc76c74650dd95acd05a3221, PR #14 CI 46543894859 PASS 4/4.
@@ -16,3 +16,6 @@ Status: design preparation only; 07A activation remains HOLD until integrated 06
 
 ## Integration handoff
 PC2 reviews both histories, retains all independent test suites and shared CI, resolves conflicts without force-pushing or overwriting other agent work, records exact integrated SHA/CI. The Garden agent owns Garden feature files. ChatGPT prepares Studio-side contracts only after scope/gate authorization. This is a proposed boundary, not a completed engine unification or production approval.
+
+## Owner decision — 2026-12-01: physical phone test deferred
+Owner explicitly authorizes skipping physical-phone acceptance for Batch 03 lab progression. CI 46545547758 attempt 1 at a4e00edcda0dc4ec87c94faba8bc6a0dfc8883b4 PASS 4/4, 141 contracts, 212 pgTAP, production lazy JavaScript 927,176 decoded bytes (budget 3,000,000), zero external scene assets, desktop mobile emulation 60 observed FPS (60 intervals, p95 16.8 ms), authenticated mission equivalence and context loss/fallback PASS. These are lab measurements, not physical-phone performance or field Core Web Vitals. Real-device testing is deferred to Phase 10/pilot readiness before real learner release, not recorded as PASS. For 06E lab closeout require exact integrated CI 4/4, production bytes gate, mobile-emulated interaction and fallback regression. PC2 remains sole integration writer; integrate 06C/06D/06E in order, reconcile current main preserving Garden and Homepage, and verify exact integrated CI before activating 07A. Shared engine reconciliation, privacy, rights, accessibility review, human release and other gates remain unchanged. No main/Cloud write or completed checkpoint recorded here.
