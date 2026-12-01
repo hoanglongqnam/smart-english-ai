@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import {configured} from '@/infrastructure/supabase/server';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
 import {createAttemptService,parseAttempt,type Actor,type Attempt,type Receipt} from './attempt-service.mjs';
-import {sharedMissionLabLearner} from '../shared-learning/local-app-mode.mjs';
+import {sharedMissionLabLearner,readingAssessmentLabConfig} from '../shared-learning/local-app-mode.mjs';
 import {createMissionRecallAdapter} from '../shared-learning/mission-recall-adapter.mjs';
 import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
 import {summarizeObjectiveEvidence} from '../mastery/objective-evidence.mjs';
@@ -34,11 +34,12 @@ export async function listMissions(){
  const a=await actor(),sql=db();
  const [{result}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;
  if(!Array.isArray(result))throw new Error('LEARNING_RESULT');
- return result;
+ return result.filter(m=>m.id!==readingAssessmentLabConfig(process.env)?.missionId);
 }
 export async function startMission(id:unknown){
  if(!validId(id))throw new TypeError('invalid mission');
- const a=await actor(),sql=db();
+ const a=await actor(),sql=db(),reading=readingAssessmentLabConfig(process.env);
+ if(reading&&(reading.learnerId===a.userId.toLowerCase()||reading.missionId===id.toLowerCase()))throw new Error('READING_PILOT_BOUNDARY');
  const [{result}]=await sql<{result:string}[]>`select private.learning_start(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
  if(!validId(result))throw new Error('LEARNING_RESULT');
  return result;
@@ -46,6 +47,7 @@ export async function startMission(id:unknown){
 export async function missionState(id:unknown):Promise<MissionState>{
  if(!validId(id))throw new TypeError('invalid session');
  const a=await actor(),sql=db();
+ if(readingAssessmentLabConfig(process.env)?.learnerId===a.userId.toLowerCase())throw new Error('READING_PILOT_BOUNDARY');
  const [{result}]=await sql<{result:MissionState}[]>`select private.learning_state(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
  if(!result||result.sessionId!==id||typeof result.completed!=='boolean'||!Number.isInteger(result.revision)||!Number.isInteger(result.stepIndex)||!Number.isInteger(result.stepCount))throw new Error('LEARNING_RESULT');
  return {sessionId:result.sessionId,title:result.title,revision:result.revision,stepIndex:result.stepIndex,stepCount:result.stepCount,completed:result.completed,
@@ -63,6 +65,8 @@ async function commit(a:Actor,x:Attempt,s:{exerciseId:string;correct:boolean;mod
 }
 export async function submitAttempt(input:unknown):Promise<Receipt>{
  const attempt=parseAttempt(input),a=await actor();
+ // The dedicated synthetic Reading learner cannot submit through ordinary Mission actions.
+ if(readingAssessmentLabConfig(process.env)?.learnerId===a.userId.toLowerCase())throw new Error('READING_PILOT_BOUNDARY');
  if(sharedMissionLabLearner(process.env)===a.userId.toLowerCase()){
   // One server-only transaction. Once selected, never silently use the
   // legacy scoring write if the mapped card, session or receipt fails.
