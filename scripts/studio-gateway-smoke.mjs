@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import postgres from 'postgres';
 import {browserAcceptance} from './browser-acceptance.mjs';
 import {sharedEngineSchemaLab} from './shared-engine-schema-lab.mjs';
+import {sharedEngineGatewayLab} from './shared-engine-gateway-lab.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
 import {createRecallReviewService,FSRS_TARGET} from '../src/modules/mastery/recall-review-contract.mjs';
@@ -205,6 +206,7 @@ try{
  (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sessionId} and e.correct) as correct`;
  assert.deepEqual(counts,{attempts:2,evidence:2,rewards:1,points:1,correct:1});
  await sharedEngineSchemaLab(admin,{dbUrl,learner,author,reviewer,peer,exerciseId:firstId,sessionId,peerSession,stamp});
+ await sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,reviewer,exerciseId:firstId,peerSession,stamp});
  const pending={sessionId:peerSession,expectedRevision:0,idempotencyKey:crypto.randomUUID(),response:'turn-left'};
  const preparedBeforeWithdrawal=await prepare({userId:peer.id,sessionId:peer.session},pending);
  assert.equal(preparedBeforeWithdrawal.exerciseId,firstId);
