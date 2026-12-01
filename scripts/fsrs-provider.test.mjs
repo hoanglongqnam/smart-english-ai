@@ -34,3 +34,15 @@ test('real provider integrates with review service and replay returns its origin
   assert.deepEqual(await service(request),first);
   assert.equal(card.revision,1);
 });
+
+import {sharedRecallProvider,createSharedRecallReviewService} from '../src/modules/shared-learning/recall-policy.mjs';
+import {RECALL_POLICIES} from '../src/modules/shared-learning/identity-contract.mjs';
+test('shared policy uses the exact pinned provider for all four ratings, no legacy fallback',()=>{
+ const provider=sharedRecallProvider(RECALL_POLICIES.exercise);
+ assert.equal(provider,fsrsProvider);
+ const expected=['2026-01-01T00:01:00.000Z','2026-01-01T00:06:00.000Z','2026-01-01T00:10:00.000Z','2026-01-09T00:00:00.000Z'];
+ for(const rating of [1,2,3,4])assert.equal(provider.next(fresh,rating,now).dueAt,expected[rating-1]);
+ assert.throws(()=>sharedRecallProvider(RECALL_POLICIES.gardenLegacy),/unsupported/);
+ assert.throws(()=>sharedRecallProvider('auto'),/unsupported/);
+ assert.throws(()=>createSharedRecallReviewService(RECALL_POLICIES.gardenLegacy),/unsupported/);
+});
