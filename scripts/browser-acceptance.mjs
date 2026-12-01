@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment,assessmentVariants,contextWord,listeningStudent,listeningMission,listeningObjective,writingStudent,writingMission,writingObjective}){
+export async function browserAcceptance({engagementConfigs,api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment,assessmentVariants,contextWord,listeningStudent,listeningMission,listeningObjective,writingStudent,writingMission,writingObjective}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,LISTENING_MISSION_LAB_OBJECTIVE:listeningObjective,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission,WRITING_MISSION_LAB_OBJECTIVE:writingObjective,ENABLE_SPEAKING_STUDIO_LAB:'1',SPEAKING_STUDIO_LAB_LEARNER:student.id,ENABLE_COMPANION_LAB:'1',COMPANION_LAB_LEARNER:student.id,COMPANION_GATEWAY_MODE:'fixture',WRITING_FEEDBACK_MODE:'fixture',PRONUNCIATION_LAB_MODE:'fixture',ENABLE_ROLEPLAY_LAB:'1',ROLEPLAY_GATEWAY_MODE:'fixture',ENABLE_ENGAGEMENT_LAB:'1'};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,LISTENING_MISSION_LAB_OBJECTIVE:listeningObjective,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission,WRITING_MISSION_LAB_OBJECTIVE:writingObjective,ENABLE_SPEAKING_STUDIO_LAB:'1',SPEAKING_STUDIO_LAB_LEARNER:student.id,ENABLE_COMPANION_LAB:'1',COMPANION_LAB_LEARNER:student.id,COMPANION_GATEWAY_MODE:'fixture',WRITING_FEEDBACK_MODE:'fixture',PRONUNCIATION_LAB_MODE:'fixture',ENABLE_ROLEPLAY_LAB:'1',ROLEPLAY_GATEWAY_MODE:'fixture',ENABLE_ENGAGEMENT_LAB:'1',ENGAGEMENT_ARENA_MISSION:engagementConfigs[0].missionId,ENGAGEMENT_ARENA_OBJECTIVE:engagementConfigs[0].objectiveId,ENGAGEMENT_GAME_MISSION:engagementConfigs[1].missionId,ENGAGEMENT_GAME_OBJECTIVE:engagementConfigs[1].objectiveId};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -928,6 +928,37 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await writingDenied.page.getByRole('heading',{name:'Nhiệm vụ không khả dụng',exact:true}).waitFor();
   await writingDenied.ctx.close();
   console.log('Writing mission: constrained answers, persisted revision/evidence, one reward, no recall and foreign session denial PASS');
+  stage='Engagement durable challenges';
+  const eb=await login(student),ep=eb.page;
+  for(const challenge of engagementConfigs){
+   await ep.goto(origin+'/engagement');
+   const card=ep.getByRole('region',{name:'Thử thách có ghi nhận',exact:true}).locator('article').filter({has:ep.getByRole('heading',{name:challenge.title,exact:true})});
+   await card.getByRole('button',{name:'Bắt đầu thử thách',exact:true}).click();
+   const [first,second]=challenge.items;
+   await ep.getByRole('heading',{name:first[0],exact:true}).waitFor();
+   const sid=await ep.locator('input[name=sessionId]').inputValue();
+   await ep.getByRole('radio',{name:first[1][first[2]],exact:true}).check();
+   await ep.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+   await ep.getByRole('heading',{name:second[0],exact:true}).waitFor();
+   await ep.reload();assert.equal(await ep.locator('input[name=expectedRevision]').inputValue(),'1');
+   await ep.getByRole('radio',{name:second[1][second[2]],exact:true}).check();
+   await ep.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+   await ep.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+   await ep.reload();await ep.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+   const [stored]=await admin`select
+     (select count(*)::int from private.exercise_attempts where session_id=${sid}) as attempts,
+     (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sid} and e.objective_id=${challenge.objectiveId} and e.support='independent') as evidence,
+     (select count(*)::int from private.mission_rewards where session_id=${sid}) as rewards`;
+   assert.deepEqual(stored,{attempts:2,evidence:2,rewards:1});
+   await ep.goto(origin+'/engagement');
+   await card.getByRole('link',{name:'Xem kết quả',exact:true}).waitFor();
+   await card.getByText('Bằng chứng nhiệm vụ: 2 tự làm · 0 có gợi ý · 0 có hỗ trợ.',{exact:true}).waitFor();
+  }
+  await eb.ctx.close();
+  const ed=await login(writingStudent);await ed.page.goto(origin+'/learn');
+  for(const challenge of engagementConfigs)assert.equal(await ed.page.getByRole('heading',{name:challenge.title,exact:true}).count(),0);
+  await ed.ctx.close();
+  console.log('Engagement durable challenges: canonical Mission scoring, resume, one reward, evidence and foreign catalog denial PASS');
   console.log('Shared engine 05C1 browser: explicit local learner, existing Garden UI, five authoritative answers, reload/resume, canonical reviews, one growth and logout PASS');
   console.log('Shared engine 05C2 browser: same learner and cards, existing Mission 2D/3D form, context loss and reload, two attempts/evidence/source bindings, seven reviews on five cards, one projected mission point, logout PASS');
  }catch(error){

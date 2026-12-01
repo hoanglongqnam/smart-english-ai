@@ -9,3 +9,5 @@ export function writingStudioLabLearner(env:Record<string,string|undefined>):str
 export function writingMissionLabConfig(env:Record<string,string|undefined>):Readonly<{learnerId:string;missionId:string}>|null;
 export function speakingStudioLabLearner(env:Record<string,string|undefined>):string|null;
 export function companionLabLearner(env:Record<string,string|undefined>):string|null;
+
+export function engagementMissionLabConfigs(env:Record<string,string|undefined>):Readonly<{key:string;learnerId:string;missionId:string;objectiveId:string}>[];

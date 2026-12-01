@@ -287,7 +287,26 @@ try{
   writingIds.push(await exercise(envelope,{exerciseId:envelope.id,version:1,type:envelope.type,acceptedAnswers:q.acceptedAnswers},writingPublication));
  }
  const [{id:writingMission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids) values(${'write-school-mission-'+stamp},1,'Writing — School routines',array[${writingIds[0]}::uuid,${writingIds[1]}::uuid]) returning id`;
- await browserAcceptance({writingStudent,writingMission,writingObjective,listeningStudent,listeningMission,listeningObjective,assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
+ // Original challenge exercises use existing reviewed publication and canonical Mission persistence.
+ const engagementConfigs=[];
+ for(const challenge of [
+  {key:'arena',title:'Arena — Nhiệm vụ giao tiếp',items:[['Choose a polite request for help.',['Can you help me, please?','Help yesterday.','I am help.'],0],['Choose a reply to Thank you.',['I am twelve.','You are welcome.','Turn right.'],1]]},
+  {key:'mini-game',title:'Mini Game — Nhiệm vụ từ vựng',items:[['Which place has buses?',['Bus station','Library','Kitchen'],0],['Which phrase means trước bữa sáng?',['After school','Before breakfast','At night'],1]]}
+ ]){
+  const [{id:objectiveId}]=await admin`insert into private.learning_objectives(unit_id,code,skill,target_cefr,statement) values(${unit},${'engage-'+challenge.key},'reading','A1','Recognize meaning in short written scenarios.') returning id`;
+  const {revisionId:publication}=await call(author,{action:'submit',itemCode:'engage-'+challenge.key+'-'+stamp,version:1,sourceId:source,objectiveId,title:challenge.title,body:'Read the situation and select the most suitable response.'});
+  await call(reviewer,{action:'review',revisionId:publication,dimension:'pedagogy',decision:'approve',note:'Synthetic lab only'});
+  await call(reviewer,{action:'review',revisionId:publication,dimension:'rights',decision:'approve',note:'Original synthetic lab only'});
+  await call(reviewer,{action:'publish',revisionId:publication});
+  const ids=[];
+  for(const [i,[prompt,labels,correct]] of challenge.items.entries()){
+   const envelope={id:'engage-'+challenge.key+'-'+i+'-'+stamp,version:1,type:'single-choice',prompt,options:labels.map((label,j)=>({id:'option-'+(j+1),label}))};
+   ids.push(await exercise(envelope,{exerciseId:envelope.id,version:1,type:'single-choice',correctOptionId:'option-'+(correct+1)},publication));
+  }
+  const [{id:missionId}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids) values(${'engage-'+challenge.key+'-'+stamp},1,${challenge.title},array[${ids[0]}::uuid,${ids[1]}::uuid]) returning id`;
+  engagementConfigs.push({missionId,objectiveId,title:challenge.title,items:challenge.items});
+ }
+ await browserAcceptance({engagementConfigs,writingStudent,writingMission,writingObjective,listeningStudent,listeningMission,listeningObjective,assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');

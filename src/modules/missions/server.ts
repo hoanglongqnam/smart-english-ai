@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import {configured} from '@/infrastructure/supabase/server';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
 import {createAttemptService,parseAttempt,type Actor,type Attempt,type Receipt} from './attempt-service.mjs';
-import {sharedMissionLabLearner,readingAssessmentLabConfig,readingAssessmentLabActivities,listeningMissionLabConfig,writingMissionLabConfig} from '../shared-learning/local-app-mode.mjs';
+import {sharedMissionLabLearner,readingAssessmentLabConfig,readingAssessmentLabActivities,listeningMissionLabConfig,writingMissionLabConfig,engagementMissionLabConfigs} from '../shared-learning/local-app-mode.mjs';
 import {createMissionRecallAdapter} from '../shared-learning/mission-recall-adapter.mjs';
 import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
 import {summarizeObjectiveEvidence} from '../mastery/objective-evidence.mjs';
@@ -34,14 +34,14 @@ export async function listMissions(){
  const a=await actor(),sql=db();
  const [{result}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;
  if(!Array.isArray(result))throw new Error('LEARNING_RESULT');
- const pilots=[listeningMissionLabConfig(process.env),writingMissionLabConfig(process.env)];
+ const pilots=[listeningMissionLabConfig(process.env),writingMissionLabConfig(process.env),...engagementMissionLabConfigs(process.env)];
  return result.filter(m=>m.id!==readingAssessmentLabConfig(process.env)?.missionId&&!readingAssessmentLabActivities(process.env).some(x=>x.missionId===m.id)&&pilots.every(p=>!p||m.id!==p.missionId||a.userId.toLowerCase()===p.learnerId));
 }
 export async function startMission(id:unknown){
  if(!validId(id))throw new TypeError('invalid mission');
  const a=await actor(),sql=db(),reading=readingAssessmentLabConfig(process.env);
  if(reading&&(reading.learnerId===a.userId.toLowerCase()||reading.missionId===id.toLowerCase()||readingAssessmentLabActivities(process.env).some(x=>x.missionId===id.toLowerCase())))throw new Error('READING_PILOT_BOUNDARY');
- for(const pilot of [listeningMissionLabConfig(process.env),writingMissionLabConfig(process.env)]){
+ for(const pilot of [listeningMissionLabConfig(process.env),writingMissionLabConfig(process.env),...engagementMissionLabConfigs(process.env)]){
   if(pilot&&id.toLowerCase()===pilot.missionId&&a.userId.toLowerCase()!==pilot.learnerId)throw new Error('SKILL_PILOT_BOUNDARY');
  }
  const [{result}]=await sql<{result:string}[]>`select private.learning_start(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;

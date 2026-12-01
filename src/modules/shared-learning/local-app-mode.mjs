@@ -89,3 +89,12 @@ export function speakingStudioLabLearner(env){
 export function companionLabLearner(env){
  return localLearningLabLearner(env,env?.ENABLE_COMPANION_LAB,env?.COMPANION_LAB_LEARNER);
 }
+
+// Durable engagement missions use the canonical Mission engine. Only the configured lab learner can start them.
+export function engagementMissionLabConfigs(env){
+ const learnerId=env?.ENABLE_ENGAGEMENT_LAB==='1'?companionLabLearner(env):null;
+ if(!learnerId)return [];
+ const values=[{key:'arena',missionId:env.ENGAGEMENT_ARENA_MISSION,objectiveId:env.ENGAGEMENT_ARENA_OBJECTIVE},{key:'mini-game',missionId:env.ENGAGEMENT_GAME_MISSION,objectiveId:env.ENGAGEMENT_GAME_OBJECTIVE}];
+ if(values.some(v=>!uuid.test(v.missionId??'')||!uuid.test(v.objectiveId??''))||values[0].missionId===values[1].missionId||values[0].objectiveId===values[1].objectiveId)return [];
+ return values.map(v=>Object.freeze({...v,learnerId}));
+}
