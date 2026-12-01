@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission,ENABLE_SPEAKING_STUDIO_LAB:'1',SPEAKING_STUDIO_LAB_LEARNER:student.id};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,LISTENING_MISSION_LAB_OBJECTIVE:listeningObjective,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission,WRITING_MISSION_LAB_OBJECTIVE:writingObjective,ENABLE_SPEAKING_STUDIO_LAB:'1',SPEAKING_STUDIO_LAB_LEARNER:student.id};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -757,6 +757,8 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await pilot.ctx.close();
   stage='Listening mission persisted progress';
   const lb=await login(listeningStudent),lp=lb.page;
+  const journey=lp.getByRole('region',{name:'Tiến độ học tập',exact:true});
+  await journey.getByText('Thử bài luyện đầu tiên để thu thập bằng chứng.',{exact:true}).waitFor();
   await lp.goto(origin+'/learn');
   const listeningCard=lp.locator('article').filter({has:lp.getByRole('heading',{name:'Listening — School bus',exact:true})});
   await listeningCard.getByRole('button',{name:'Bắt đầu',exact:true}).click();
@@ -771,6 +773,11 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await lp.getByRole('heading',{name:'Where should you wait?',exact:true}).waitFor();
   assert.equal(await lp.locator('input[name=sessionId]').inputValue(),listeningSid);
   assert.equal(await lp.locator('input[name=expectedRevision]').inputValue(),'1');
+  await lp.goto(origin+'/today');
+  await journey.getByText('Listening — School bus — 1/2 bước',{exact:true}).waitFor();
+  await journey.getByText('1/1 câu tự làm khớp đáp án đã duyệt.',{exact:true}).waitFor();
+  assert.equal(await journey.getByRole('link',{name:'Tiếp tục nhiệm vụ đang học',exact:true}).getAttribute('href'),'/learn/'+listeningSid);
+  await lp.goto(origin+'/learn/'+listeningSid);
   await lp.getByRole('radio',{name:'At the library',exact:true}).check();
   await lp.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
   await lp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
@@ -784,10 +791,15 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    (select count(*)::int from private.mission_rewards where session_id=${listeningSid}) as rewards,
    (select count(*)::int from private.recall_cards where learner_id=${listeningStudent.id}) as cards`;
   assert.deepEqual(listeningStored,{attempts:2,evidence:2,correct:1,rewards:1,cards:0});
+  await lp.goto(origin+'/today');
+  await journey.getByText('1/2 câu tự làm khớp đáp án đã duyệt.',{exact:true}).waitFor();
+  await journey.getByText('Ôn lại những nội dung chưa khớp đáp án đã duyệt.',{exact:true}).waitFor();
+  assert.equal(await journey.getByRole('link',{name:'Tiếp tục nhiệm vụ đang học',exact:true}).count(),0);
   await lp.goto(origin+'/learn');
   await listeningCard.getByRole('link',{name:'Xem kết quả',exact:true}).waitFor();
   await lb.ctx.close();
   const denied=await login(student);
+  assert.equal(await denied.page.getByRole('heading',{name:'Gợi ý theo bằng chứng — Nghe',exact:true}).count(),0);
   await denied.page.goto(origin+'/learn');
   assert.equal(await denied.page.getByRole('heading',{name:'Listening — School bus',exact:true}).count(),0);
   await denied.page.goto(origin+'/learn/'+listeningSid);
@@ -822,6 +834,10 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    (select count(*)::int from private.mission_rewards where session_id=${writingSid}) as rewards,
    (select count(*)::int from private.recall_cards where learner_id=${writingStudent.id}) as cards`;
   assert.deepEqual(writingStored,{attempts:2,evidence:2,correct:1,rewards:1,cards:0});
+  await wp.goto(origin+'/today');
+  const writingJourney=wp.getByRole('region',{name:'Tiến độ học tập',exact:true});
+  await writingJourney.getByRole('heading',{name:'Gợi ý theo bằng chứng — Viết',exact:true}).waitFor();
+  await writingJourney.getByText('1/2 câu tự làm khớp đáp án đã duyệt.',{exact:true}).waitFor();
   await wp.goto(origin+'/learn');await writingCard.getByRole('link',{name:'Xem kết quả',exact:true}).waitFor();
   await wb.ctx.close();
   const writingDenied=await login(student);
