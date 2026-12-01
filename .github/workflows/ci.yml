@@ -159,6 +159,15 @@ jobs:
           path: bootstrap-output/migrations/*_reading_assessment.sql
           retention-days: 7
           if-no-files-found: error
+      - name: Generate or verify Grade 6 private intake migration
+        run: bash scripts/generate-grade6-private-intake-migration.sh
+      - name: Export exact private intake migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-grade6-private-intake-migration
+          path: bootstrap-output/migrations/*_grade6_private_intake.sql
+          retention-days: 7
+          if-no-files-found: error
       - name: Start isolated local stack
         id: local_stack
         run: |
@@ -232,3 +241,4 @@ jobs:
           bash scripts/generate-shared-engine-integration.sh --verify-only
           bash scripts/generate-reading-catalog-migration.sh --verify-only
           bash scripts/generate-reading-assessment-migration.sh --verify-only
+          bash scripts/generate-grade6-private-intake-migration.sh --verify-only
