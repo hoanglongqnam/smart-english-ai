@@ -39,21 +39,22 @@
 @media(max-width:620px){.widget{width:112px;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}.model{height:124px}.bubble{padding:7px;font-size:10px}.bubble strong{font-size:10px}.name{font-size:10px;padding:5px 6px}.sizeButton{width:23px;height:23px;right:-3px;bottom:-3px}.mini .sizeButton{right:5px;bottom:6px}.panel{right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-height:min(560px,calc(100dvh - 16px));border-radius:20px}.messages{height:180px;flex-basis:180px}.mini{width:104px}}
 @media(prefers-reduced-motion:reduce){.fallbackRobot,.energyAura,.energySparkles:before,.energySparkles:after{animation:none}}
 
-/* Tablet/phone: in-flow companion, so neither the robot nor its chat covers an exercise.
-   The mobile SVG is an intentional lightweight portrait of the same mascot. */
+
+/* Mobile keeps the original floating, movable 3D companion.
+   One launcher/scene only; the existing fallback covers unavailable WebGL. */
 @media(max-width:900px){
-  .widget,.widget.mini{position:relative;inset:auto!important;z-index:1;isolation:isolate;width:100%;max-width:100%;margin:4px 0 0;display:block}
-  .widget .bubble,.widget .sizeButton{display:none!important}
-  .widget .launcher,.widget.mini .launcher{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;text-align:left;gap:12px;min-height:86px;width:100%;padding:11px 14px!important;border:1px solid #fff!important;border-radius:20px!important;background:linear-gradient(135deg,#fff8e5,#effbf5)!important;box-shadow:0 5px 20px #16404a14!important;touch-action:manipulation;cursor:pointer;scroll-margin-top:14px}
-  .widget .launcher:active{cursor:pointer}
-  .mobileModel{width:59px;height:68px;flex:0 0 59px;position:relative;display:block;isolation:isolate}
-  .mobileModel:before{content:"";position:absolute;inset:5px -3px;border-radius:50%;background:radial-gradient(ellipse,#bff8df,#ffe5a3 49%,transparent 73%);z-index:-1}
-  .mobileModel .fallbackRobot{animation:none}
-  .mobileCopy{display:block;min-width:0;flex:1;color:#16404a;line-height:1.35}
-  .mobileCopy strong{display:block;font-size:16px;font-weight:800}
-  .mobileCopy small{display:block;font-size:13px;color:#365c61;margin-top:4px;font-weight:500}
-  .mobileArrow{flex:none;display:grid;place-items:center;width:38px;height:38px;background:#0b585c;color:#fff;border-radius:50%;font-size:21px}
-  .panel{position:relative;inset:auto;z-index:1;width:100%;max-width:100%;max-height:none;margin:10px 0 0;padding:12px;overflow:visible;border-radius:20px;gap:11px}
+  .widget{position:fixed;width:clamp(108px,29vw,132px);max-width:calc(100vw - 16px);right:max(9px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:20}
+  .bubble{padding:8px 9px;font-size:11px;border-radius:15px 15px 6px 15px}
+  .bubble strong{font-size:11px}
+  .bubble span{font-size:10px}
+  .launcher{touch-action:none;min-height:44px}
+  .model{height:clamp(120px,32vw,146px)}
+  .name{font-size:11px;padding:6px 9px}
+  .sizeButton{width:44px;height:44px;right:0;top:auto;bottom:22px;font-size:22px!important}
+  .mini{width:144px}
+  .mini .launcher{min-height:48px;padding:9px 49px 9px 10px!important}
+  .mini .sizeButton{width:44px;height:44px;right:1px;bottom:2px}
+  .panel{position:fixed;left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));bottom:max(8px,env(safe-area-inset-bottom),calc(var(--companion-keyboard-offset,0px) + 8px));width:auto;max-width:480px;margin-inline:auto;max-height:min(650px,calc(100vh - 16px));max-height:min(650px,calc(var(--companion-visible-height,100dvh) - 16px));padding:12px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:20px;gap:10px;z-index:21}
   .panelTop{padding:10px;gap:8px}
   .panelTop h2{font-size:17px}
   .panelTop p{font-size:12px;line-height:1.35}
@@ -61,7 +62,7 @@
   .topics,.tools{gap:7px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr))}
   .panel .topics button,.panel .tools button{min-height:44px;padding:9px 8px;font-size:13px;line-height:1.3;overflow-wrap:anywhere;touch-action:manipulation}
   .disclaimer{font-size:12px;line-height:1.45;padding:9px 10px}
-  .messages{height:clamp(170px,34vh,310px);height:clamp(170px,34dvh,310px);flex:0 0 auto;min-height:170px;max-width:100%;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+  .messages{height:clamp(125px,28vh,245px);height:clamp(125px,28dvh,245px);flex:0 0 auto;min-height:125px;max-width:100%;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
   .messages p{font-size:15px;line-height:1.5}
   .speechNote{font-size:12px;line-height:1.4}
   .composer label{font-size:13px}
@@ -69,11 +70,13 @@
   .panel .composer button{min-height:48px;font-size:15px;touch-action:manipulation}
 }
 @media(max-width:360px){
-  .widget .launcher,.widget.mini .launcher{gap:8px;padding:10px!important}
-  .mobileModel{width:49px;flex-basis:49px;height:58px}
-  .mobileCopy strong{font-size:15px}
-  .mobileCopy small{font-size:12px}
-  .mobileArrow{width:32px;height:32px}
+  .widget:not(.mini){width:108px}
+  .model{height:120px}
   .panel{padding:10px}
   .panel .topics button,.panel .tools button{font-size:12px}
+}
+@media(max-width:900px) and (max-height:450px){
+  .widget .bubble{display:none}
+  .widget:not(.mini){width:94px}
+  .model{height:104px}
 }
