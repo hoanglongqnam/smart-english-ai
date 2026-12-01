@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import {configured} from '@/infrastructure/supabase/server';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
 import {createAttemptService,parseAttempt,type Actor,type Attempt,type Receipt} from './attempt-service.mjs';
-import {sharedMissionLabLearner,readingAssessmentLabConfig,readingAssessmentLabActivities,listeningMissionLabConfig} from '../shared-learning/local-app-mode.mjs';
+import {sharedMissionLabLearner,readingAssessmentLabConfig,readingAssessmentLabActivities,listeningMissionLabConfig,writingMissionLabConfig} from '../shared-learning/local-app-mode.mjs';
 import {createMissionRecallAdapter} from '../shared-learning/mission-recall-adapter.mjs';
 import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
 import {summarizeObjectiveEvidence} from '../mastery/objective-evidence.mjs';
@@ -22,7 +22,7 @@ function db(){
 export {db as learningDatabase};
 async function actor(){if(!learningEnabled())throw new Error('LEARNING_DISABLED');return verifiedActor()}
 export type MissionSummary={id:string;title:string;version:number;stepCount:number;sessionId:string|null;stepIndex:number;completed:boolean};
-export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null;listeningLab?:boolean};
+export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null;listeningLab?:boolean;writingLab?:boolean};
 // Server-only candidate. No route or client action exposes this projection.
 export async function objectiveEvidenceSummary(objectiveId:unknown){
  if(!validId(objectiveId))throw new TypeError('invalid objective');
@@ -34,28 +34,32 @@ export async function listMissions(){
  const a=await actor(),sql=db();
  const [{result}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;
  if(!Array.isArray(result))throw new Error('LEARNING_RESULT');
- const listening=listeningMissionLabConfig(process.env);
- return result.filter(m=>m.id!==readingAssessmentLabConfig(process.env)?.missionId&&!readingAssessmentLabActivities(process.env).some(x=>x.missionId===m.id)&&(!listening||m.id!==listening.missionId||a.userId.toLowerCase()===listening.learnerId));
+ const pilots=[listeningMissionLabConfig(process.env),writingMissionLabConfig(process.env)];
+ return result.filter(m=>m.id!==readingAssessmentLabConfig(process.env)?.missionId&&!readingAssessmentLabActivities(process.env).some(x=>x.missionId===m.id)&&pilots.every(p=>!p||m.id!==p.missionId||a.userId.toLowerCase()===p.learnerId));
 }
 export async function startMission(id:unknown){
  if(!validId(id))throw new TypeError('invalid mission');
  const a=await actor(),sql=db(),reading=readingAssessmentLabConfig(process.env);
  if(reading&&(reading.learnerId===a.userId.toLowerCase()||reading.missionId===id.toLowerCase()||readingAssessmentLabActivities(process.env).some(x=>x.missionId===id.toLowerCase())))throw new Error('READING_PILOT_BOUNDARY');
- const listening=listeningMissionLabConfig(process.env);
- if(listening&&id.toLowerCase()===listening.missionId&&a.userId.toLowerCase()!==listening.learnerId)throw new Error('LISTENING_PILOT_BOUNDARY');
+ for(const pilot of [listeningMissionLabConfig(process.env),writingMissionLabConfig(process.env)]){
+  if(pilot&&id.toLowerCase()===pilot.missionId&&a.userId.toLowerCase()!==pilot.learnerId)throw new Error('SKILL_PILOT_BOUNDARY');
+ }
  const [{result}]=await sql<{result:string}[]>`select private.learning_start(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
  if(!validId(result))throw new Error('LEARNING_RESULT');
  return result;
 }
 // The existing gateway binds actor, live session and immutable mission versions.
-async function listeningSession(a:Actor,sessionId:string){
- const config=listeningMissionLabConfig(process.env);
- if(!config)return false;
+async function skillPilotSession(a:Actor,sessionId:string){
+ const listening=listeningMissionLabConfig(process.env),writing=writingMissionLabConfig(process.env);
+ if(!listening&&!writing)return {listeningLab:false,writingLab:false};
  const [{result}]=await db()<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;
- const mission=result.find(m=>m.id===config.missionId&&m.sessionId===sessionId);
- if(!mission)return false;
- if(a.userId.toLowerCase()!==config.learnerId)throw new Error('LISTENING_PILOT_BOUNDARY');
- return true;
+ const mission=result.find(m=>m.sessionId===sessionId);
+ const matches=(config:typeof listening)=>{
+  if(!config||mission?.id!==config.missionId)return false;
+  if(a.userId.toLowerCase()!==config.learnerId)throw new Error('SKILL_PILOT_BOUNDARY');
+  return true;
+ };
+ return {listeningLab:matches(listening),writingLab:matches(writing)};
 }
 export async function missionState(id:unknown):Promise<MissionState>{
  if(!validId(id))throw new TypeError('invalid session');
@@ -63,9 +67,9 @@ export async function missionState(id:unknown):Promise<MissionState>{
  if(readingAssessmentLabConfig(process.env)?.learnerId===a.userId.toLowerCase())throw new Error('READING_PILOT_BOUNDARY');
  const [{result}]=await sql<{result:MissionState}[]>`select private.learning_state(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
  if(!result||result.sessionId!==id||typeof result.completed!=='boolean'||!Number.isInteger(result.revision)||!Number.isInteger(result.stepIndex)||!Number.isInteger(result.stepCount))throw new Error('LEARNING_RESULT');
- const listeningLab=await listeningSession(a,id);
+ const pilot=await skillPilotSession(a,id);
  return {sessionId:result.sessionId,title:result.title,revision:result.revision,stepIndex:result.stepIndex,stepCount:result.stepCount,completed:result.completed,
- exercise:result.completed?null:parseExercise(result.exercise),passage:result.completed?null:result.passage,lastCorrect:result.lastCorrect,listeningLab};
+ exercise:result.completed?null:parseExercise(result.exercise),passage:result.completed?null:result.passage,lastCorrect:result.lastCorrect,...pilot};
 }
 async function prepare(a:Actor,x:Attempt){
  const sql=db();
@@ -81,7 +85,7 @@ export async function submitAttempt(input:unknown):Promise<Receipt>{
  const attempt=parseAttempt(input),a=await actor();
  // The dedicated synthetic Reading learner cannot submit through ordinary Mission actions.
  if(readingAssessmentLabConfig(process.env)?.learnerId===a.userId.toLowerCase())throw new Error('READING_PILOT_BOUNDARY');
- await listeningSession(a,attempt.sessionId);
+ await skillPilotSession(a,attempt.sessionId);
  if(sharedMissionLabLearner(process.env)===a.userId.toLowerCase()){
   // One server-only transaction. Once selected, never silently use the
   // legacy scoring write if the mapped card, session or receipt fails.

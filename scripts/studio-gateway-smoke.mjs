@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import postgres from 'postgres';
 import {browserAcceptance} from './browser-acceptance.mjs';
 import {missionQuestions} from '../src/modules/studios/listening-mission-fixture.mjs';
+import {writingMissionQuestions} from '../src/modules/studios/writing-mission-fixture.mjs';
 import {sharedEngineSchemaLab} from './shared-engine-schema-lab.mjs';
 import {sharedEngineGatewayLab} from './shared-engine-gateway-lab.mjs';
 import {sharedEngineConcurrencyLab} from './shared-engine-concurrency-lab.mjs';
@@ -273,7 +274,20 @@ try{
   listeningIds.push(await exercise(envelope,{exerciseId:envelope.id,version:1,type:'single-choice',correctOptionId:q.correctOptionId},listeningPublication));
  }
  const [{id:listeningMission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids) values(${'listen-bus-mission-'+stamp},1,'Listening — School bus',array[${listeningIds[0]}::uuid,${listeningIds[1]}::uuid]) returning id`;
- await browserAcceptance({listeningStudent,listeningMission,listeningObjective,assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
+ const writingStudent=await account('writing-mission-browser');
+ await admin`insert into private.user_roles(user_id,role) values(${writingStudent.id},'student')`;
+ const [{id:writingObjective}]=await admin`insert into private.learning_objectives(unit_id,code,skill,target_cefr,statement) values(${unit},'write-school','writing','A1','Produce constrained simple sentences about school routines.') returning id`;
+ const {revisionId:writingPublication}=await call(author,{action:'submit',itemCode:'write-school-'+stamp,version:1,sourceId:source,objectiveId:writingObjective,title:'School routines',body:'Write each sentence following the given prompt.'});
+ await call(reviewer,{action:'review',revisionId:writingPublication,dimension:'pedagogy',decision:'approve',note:'Synthetic lab only'});
+ await call(reviewer,{action:'review',revisionId:writingPublication,dimension:'rights',decision:'approve',note:'Original synthetic lab only'});
+ await call(reviewer,{action:'publish',revisionId:writingPublication});
+ const writingIds=[];
+ for(const [i,q] of writingMissionQuestions.entries()){
+  const envelope={id:'write-school-'+i+'-'+stamp,version:1,type:'short-answer',prompt:q.prompt,options:[]};
+  writingIds.push(await exercise(envelope,{exerciseId:envelope.id,version:1,type:envelope.type,acceptedAnswers:q.acceptedAnswers},writingPublication));
+ }
+ const [{id:writingMission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids) values(${'write-school-mission-'+stamp},1,'Writing — School routines',array[${writingIds[0]}::uuid,${writingIds[1]}::uuid]) returning id`;
+ await browserAcceptance({writingStudent,writingMission,writingObjective,listeningStudent,listeningMission,listeningObjective,assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');

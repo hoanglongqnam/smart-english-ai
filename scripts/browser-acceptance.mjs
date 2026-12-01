@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment,assessmentVariants,contextWord,listeningStudent,listeningMission,listeningObjective}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment,assessmentVariants,contextWord,listeningStudent,listeningMission,listeningObjective,writingStudent,writingMission,writingObjective}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -755,6 +755,43 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await denied.page.getByRole('heading',{name:'Nhiệm vụ không khả dụng',exact:true}).waitFor();
   await denied.ctx.close();
   console.log('Listening mission: reviewed synthetic objective, resume, persisted evidence, one reward, no recall and foreign session denial PASS');
+  stage='Writing mission persisted progress';
+  const wb=await login(writingStudent),wp=wb.page;
+  await wp.goto(origin+'/learn');
+  const writingCard=wp.locator('article').filter({has:wp.getByRole('heading',{name:'Writing — School routines',exact:true})});
+  await writingCard.getByRole('button',{name:'Bắt đầu',exact:true}).click();
+  await wp.getByRole('heading',{name:'Rewrite using There are: My classroom has two windows.',exact:true}).waitFor();
+  const writingSid=await wp.locator('input[name=sessionId]').inputValue();
+  assert.ok(!(await wp.content()).includes('There are two windows in my classroom.'));
+  await wp.getByRole('textbox',{name:'Câu trả lời',exact:true}).fill('There are two windows in my classroom.');
+  await wp.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+  await wp.getByRole('heading',{name:'Write a sentence: Minh / play / football / after school / every Friday.',exact:true}).waitFor();
+  await wp.reload();
+  assert.equal(await wp.locator('input[name=sessionId]').inputValue(),writingSid);
+  assert.equal(await wp.locator('input[name=expectedRevision]').inputValue(),'1');
+  await wp.getByRole('textbox',{name:'Câu trả lời',exact:true}).fill('Minh play football after school every Friday.');
+  await wp.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+  await wp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+  await wp.getByText('Xem câu mẫu và giải thích',{exact:true}).click();
+  await wp.getByText('Minh plays football after school every Friday.',{exact:true}).waitFor();
+  await wp.reload();
+  await wp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+  const [writingStored]=await admin`select
+   (select count(*)::int from private.exercise_attempts where session_id=${writingSid}) as attempts,
+   (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${writingSid} and e.objective_id=${writingObjective} and e.support='independent') as evidence,
+   (select count(*)::int from private.exercise_attempts where session_id=${writingSid} and correct) as correct,
+   (select count(*)::int from private.mission_rewards where session_id=${writingSid}) as rewards,
+   (select count(*)::int from private.recall_cards where learner_id=${writingStudent.id}) as cards`;
+  assert.deepEqual(writingStored,{attempts:2,evidence:2,correct:1,rewards:1,cards:0});
+  await wp.goto(origin+'/learn');await writingCard.getByRole('link',{name:'Xem kết quả',exact:true}).waitFor();
+  await wb.ctx.close();
+  const writingDenied=await login(student);
+  await writingDenied.page.goto(origin+'/learn');
+  assert.equal(await writingDenied.page.getByRole('heading',{name:'Writing — School routines',exact:true}).count(),0);
+  await writingDenied.page.goto(origin+'/learn/'+writingSid);
+  await writingDenied.page.getByRole('heading',{name:'Nhiệm vụ không khả dụng',exact:true}).waitFor();
+  await writingDenied.ctx.close();
+  console.log('Writing mission: constrained answers, persisted revision/evidence, one reward, no recall and foreign session denial PASS');
   console.log('Shared engine 05C1 browser: explicit local learner, existing Garden UI, five authoritative answers, reload/resume, canonical reviews, one growth and logout PASS');
   console.log('Shared engine 05C2 browser: same learner and cards, existing Mission 2D/3D form, context loss and reload, two attempts/evidence/source bindings, seven reviews on five cards, one projected mission point, logout PASS');
  }catch(error){
