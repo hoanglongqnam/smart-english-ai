@@ -6,9 +6,11 @@ import {recallTarget,RECALL_POLICIES} from '../src/modules/shared-learning/ident
 import {createSharedRecallReviewService} from '../src/modules/shared-learning/recall-policy.mjs';
 import {createRecallPostgresStore} from '../src/modules/mastery/recall-postgres-store.mjs';
 import {createMissionRecallAdapter} from '../src/modules/shared-learning/mission-recall-adapter.mjs';
+import {createGardenRecallAdapter} from '../src/modules/shared-learning/garden-recall-adapter.mjs';
 const ddl=readFileSync(new URL('../supabase/drafts/shared_engine_gateway.sql',import.meta.url),'utf8');
 const recallDDL=readFileSync(new URL('../supabase/drafts/shared_engine_recall_store.sql',import.meta.url),'utf8');
 const adapterDDL=readFileSync(new URL('../supabase/drafts/shared_engine_mission_adapter.sql',import.meta.url),'utf8');
+const gardenDDL=readFileSync(new URL('../supabase/drafts/shared_engine_garden_adapter.sql',import.meta.url),'utf8');
 export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,reviewer,exerciseId,peerSession,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));
  assert.ok(!process.env.VERCEL,'lab only');
@@ -18,6 +20,7 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   await tx.unsafe(ddl);
   await tx.unsafe(recallDDL);
   await tx.unsafe(adapterDDL);
+  await tx.unsafe(gardenDDL);
   // Supabase's local database owner can grant this role to the existing
   // restricted test login but is not necessarily allowed to SET ROLE itself.
   // Grant SET only to the current local owner in this rollback-only transaction.
@@ -142,6 +145,55 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
    assert.deepEqual(counts,{attempts:1,bindings:1,events:2,revision:2});
    throw adapterRollback;
   }),e=>e===adapterRollback);
+  const gardenRollback=new Error('garden adapter fixture rollback');
+  await assert.rejects(tx.savepoint(async q=>{
+   await q`insert into public.profiles(user_id) values(${peer.id}) on conflict(user_id) do nothing`;
+   const [{id:dayId}]=await q`insert into private.vocabulary_sessions(user_id,local_day,cefr_cap,shared_recall)
+    values(${peer.id},garden_api.local_day(),'A1',true) returning id`;
+   for(let pos=1;pos<=5;pos++){
+    let word=entryId;
+    if(pos>1){
+     const [{id}]=await q`insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
+      values(${'garden-'+stamp+'-'+pos},${'Synthetic '+pos},'noun','A1','Synthetic sentence.','Local only','approved',${author.id},${reviewer.id},'Synthetic review') returning id`;
+     word=id;
+     await q`insert into private.recall_cards(learner_id,vocabulary_entry_id,vocabulary_entry_version,scheduler,data)
+      values(${peer.id},${word},1,${RECALL_POLICIES.exercise},${JSON.stringify(fresh)}::text::jsonb)`;
+    }
+    await q`insert into private.vocabulary_session_items(day_id,position,word_id,prompt,choices,correct_choice,example_en,is_new)
+     select ${dayId},${pos}::smallint,id,headword,array[meaning_vi,'Other A','Other B','Other C'],1,example_en,${pos>1} from private.vocabulary_entries where id=${word}`;
+   }
+   const actor={userId:peer.id,sessionId:peer.session,isAnonymous:false};
+   const make=(a=actor,instant=receipt.dueAt)=>createGardenRecallAdapter({transaction:fn=>asLearning(fn,q),verifyActor:async()=>a,clock:()=>instant});
+   const garden=make(),input={dayId,position:1,choice:1};
+   await assert.rejects(make({userId:learner.id,sessionId:learner.session,isAnonymous:false})(input),e=>e.code==='42501');
+   await assert.rejects(garden({...input,position:2}),e=>e.code==='22023');
+   await assert.rejects(garden({...input,rating:4}),TypeError);
+   await assert.rejects(make(actor,now)(input),TypeError);
+   const [before]=await q`select count(*)::int as answered from private.vocabulary_session_items where day_id=${dayId} and chosen is not null`;
+   assert.equal(before.answered,0);
+   const first=await garden(input);
+   assert.equal(first.recall.cardId,cardId);assert.equal(first.recall.revision,2);assert.equal(first.recall.rating,3);
+   assert.deepEqual(await garden(input),first);
+   await assert.rejects(garden({...input,choice:2}),e=>e.code==='22023');
+   for(let pos=2;pos<=5;pos++){
+    const result=await garden({dayId,position:pos,choice:pos===2?2:1});
+    assert.equal(result.recall.rating,pos===2?1:3);
+    assert.equal(result.state.session.answered,pos);
+    assert.equal(result.state.session.completed,pos===5);
+   }
+   await q.unsafe('set constraints private.shared_garden_recall_required immediate');
+   const [counts]=await q`select
+    (select count(*)::int from private.garden_recall_sources where day_id=${dayId}) as sources,
+    (select count(*)::int from private.fsrs_review_logs where source_session=${dayId}) as legacy_events,
+    (select count(*)::int from private.recall_review_events r join private.garden_recall_sources b on b.review_id=r.review_id and b.card_id=r.card_id where b.day_id=${dayId}) as reviews,
+    (select coalesce(sum(amount),0)::int from private.reward_ledger where user_id=${peer.id} and source_kind='vocabulary_daily' and source_key=${dayId}) as growth`;
+   assert.deepEqual(counts,{sources:5,legacy_events:0,reviews:5,growth:1});
+   await denied(r=>r`select * from private.garden_recall_sources`,'42501',q);
+   // The legacy RPC must reject this shared session even with its original JWT actor.
+   await q`select set_config('request.jwt.claim.sub',${peer.id},true)`;
+   await assert.rejects(q.savepoint(r=>r`select garden_api.answer(${dayId}::uuid,1,1)`),e=>e.code==='55000');
+   throw gardenRollback;
+  }),e=>e===gardenRollback);
   const k1=crypto.randomUUID(),r1='turn-left';
   const p1=await asLearning(q=>prepare(q,0,k1,r1));assert.equal(p1.exerciseId,exerciseId);
   const a1=await asLearning(q=>commit(q,0,k1,r1,p1.exerciseId,true));
@@ -181,16 +233,18 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
  const [after]=await admin`select to_regprocedure('private.shared_mission_recall_target(uuid,uuid,uuid)') is null as gateway_rolled_back,
   not exists(select 1 from information_schema.columns where table_schema='private' and table_name='recall_cards' and column_name='vocabulary_entry_id') as recall_ddl_rolled_back,
   to_regclass('private.mission_recall_sources') is null as adapter_ddl_rolled_back,
+  to_regclass('private.garden_recall_sources') is null as garden_ddl_rolled_back,
   (select count(*)::int from private.recall_cards where learner_id=${peer.id}) as recall_cards,
   (select count(*)::int from private.recall_review_events where learner_id=${peer.id}) as recall_events,
   (select revision from private.mission_sessions where id=${peerSession}) as revision,
   (select count(*)::int from private.exercise_attempts where session_id=${peerSession}) as attempts,
   (select count(*)::int from private.reward_ledger where user_id=${peer.id} and source_kind='mission_completion_v1') as rewards,
   exists(select 1 from private.user_roles where user_id=${peer.id} and role='student') as role_restored`;
- assert.deepEqual(after,{gateway_rolled_back:true,recall_ddl_rolled_back:true,adapter_ddl_rolled_back:true,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
+ assert.deepEqual(after,{gateway_rolled_back:true,recall_ddl_rolled_back:true,adapter_ddl_rolled_back:true,garden_ddl_rolled_back:true,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
  const [afterRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  assert.deepEqual(afterRole,beforeRole,'temporary test role membership must roll back');
  console.log('Shared engine 04A draft: owned mapped target, retirement, restricted role, atomic mission ledger projection, conflict rollback, exact replay and revocation PASS');
  console.log('Shared engine 04B draft: existing recall store vocabulary identity, pinned provider, legacy history HOLD, retirement, replay and rollback PASS');
  console.log('Shared engine 04C1 draft: real Mission scorer, owned source-bound recall, required receipt, atomic rollback, replay and ACL PASS');
+ console.log('Shared engine 04C2 draft: five Garden answers, source-bound FSRS, one growth reward, no legacy review, replay and rollback PASS');
 }
