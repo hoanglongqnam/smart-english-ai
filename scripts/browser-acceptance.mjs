@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -424,9 +424,82 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    (select count(*)::int from private.fsrs_review_logs where user_id=${sharedGardenStudent.id}) as legacy,
    (select coalesce(sum(amount),0)::int from private.reward_ledger where user_id=${sharedGardenStudent.id} and reward_kind='garden_growth') as growth`;
   assert.deepEqual(gardenCounts,{bindings:5,reviews:5,legacy:0,growth:1});
+  // Use exactly two of the five already-reviewed cards from this Garden.
+  const mapped=await admin`select i.word_id,c.id as card_id,c.revision from private.vocabulary_session_items i
+   join private.recall_cards c on c.learner_id=${sharedGardenStudent.id} and c.vocabulary_entry_id=i.word_id
+   and c.vocabulary_entry_version=i.shared_entry_version where i.day_id=${dayId} order by i.position limit 2`;
+  assert.equal(mapped.length,2);assert.ok(mapped.every(x=>x.revision===1));
+  await admin`insert into private.exercise_vocabulary_mappings(exercise_id,entry_id,entry_version,reviewer_id,review_note)
+   select v.exercise_id,w.id,w.version,${reviewer.id},'Synthetic browser review'
+   from (values(${sharedMission.firstId}::uuid,${mapped[0].word_id}::uuid),(${sharedMission.secondId}::uuid,${mapped[1].word_id}::uuid)) v(exercise_id,word_id)
+   join private.vocabulary_entries w on w.id=v.word_id`;
+  // Projection is activated only for this disposable CI test, not by the app.
+  const [{disabled}]=await admin`select tgenabled='D' as disabled from pg_trigger where tgrelid='private.mission_rewards'::regclass and tgname='shared_project_mission_reward'`;
+  assert.equal(disabled,true);
+  await admin.unsafe('alter table private.mission_rewards enable trigger shared_project_mission_reward');
+  let pilotSessionUrl;
+  try{
+   stage='shared Mission start';
+   await gp.goto(origin+'/learn');
+   await gp.locator('article').filter({has:gp.getByRole('heading',{name:sharedMission.title,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();
+  await gp.waitForURL(/\/learn\/[0-9a-f-]{36}$/);
+   pilotSessionUrl=gp.url();
+   const sid=pilotSessionUrl.split('/').at(-1);
+   await gp.getByRole('heading',{name:'Which way at the park?',exact:true}).waitFor();
+   assert.ok(!(await gp.content()).includes('correctOptionId'));
+   const pilotPreview=gp.locator('[data-world-purpose="mission-preview"]');
+   await pilotPreview.getByRole('heading',{name:'Khám phá ở chế độ 2D'}).waitFor();
+   const pilotForm=gp.locator('form:has(input[name="expectedRevision"])');
+   const pilotSnapshot=async()=>({session:await pilotForm.locator('input[name="sessionId"]').inputValue(),revision:await pilotForm.locator('input[name="expectedRevision"]').inputValue(),key:await pilotForm.locator('input[name="idempotencyKey"]').inputValue()});
+   const before3D=await pilotSnapshot();
+   await gp.getByRole('radio',{name:'Left',exact:true}).check();
+   await pilotPreview.getByRole('button',{name:'Thử chế độ 3D'}).click();
+   const pilotCanvas=pilotPreview.locator('[data-world-renderer="3d"] canvas');
+   await pilotCanvas.waitFor({state:'visible',timeout:30000});
+   assert.deepEqual(await pilotSnapshot(),before3D);
+   await pilotCanvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+   await pilotPreview.getByText(/3D bị gián đoạn/).waitFor();
+   assert.deepEqual(await pilotSnapshot(),before3D);
+   assert.equal(await gp.getByRole('radio',{name:'Left',exact:true}).isChecked(),true);
+   await pilotPreview.getByRole('button',{name:'Thử chế độ 3D'}).click();
+   await pilotCanvas.waitFor({state:'visible',timeout:30000});
+   stage='shared Mission 3D answer';
+   await gp.getByRole('button',{name:'Gửi câu trả lời'}).click();
+   await gp.getByRole('heading',{name:'Write the first direction.',exact:true}).waitFor();
+   await gp.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
+   const [partial]=await admin`select m.card_id,c.revision,m.rating from private.mission_recall_sources m
+    join private.exercise_attempts t on t.id=m.attempt_id join private.recall_cards c on c.id=m.card_id where t.session_id=${sid}`;
+   assert.deepEqual(partial,{card_id:mapped[0].card_id,revision:2,rating:3});
+   await gp.reload();
+   await gp.getByRole('heading',{name:'Write the first direction.',exact:true}).waitFor();
+   await pilotPreview.getByRole('heading',{name:'Khám phá ở chế độ 2D'}).waitFor();
+   stage='shared Mission 2D answer';
+   await gp.getByLabel('Câu trả lời',{exact:true}).fill('Go straight.');
+   await gp.getByRole('button',{name:'Gửi câu trả lời'}).click();
+   await gp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+   await gp.reload();await gp.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
+   const [sharedCounts]=await admin`select
+    (select count(*)::int from private.exercise_attempts where session_id=${sid}) as attempts,
+    (select count(*)::int from private.assessment_evidence e join private.exercise_attempts t on t.id=e.attempt_id where t.session_id=${sid}) as evidence,
+    (select count(*)::int from private.mission_recall_sources m join private.exercise_attempts t on t.id=m.attempt_id where t.session_id=${sid}) as bindings,
+    (select count(*)::int from private.recall_cards where learner_id=${sharedGardenStudent.id}) as cards,
+    (select count(*)::int from private.recall_review_events where learner_id=${sharedGardenStudent.id}) as reviews,
+    (select count(*)::int from private.fsrs_review_logs where user_id=${sharedGardenStudent.id}) as legacy,
+    (select count(*)::int from private.mission_rewards where session_id=${sid}) as source_rewards,
+    (select coalesce(sum(amount),0)::int from private.reward_ledger where user_id=${sharedGardenStudent.id} and source_kind='mission_completion_v1' and source_key=${sid}) as points`;
+   assert.deepEqual(sharedCounts,{attempts:2,evidence:2,bindings:2,cards:5,reviews:7,legacy:0,source_rewards:1,points:1});
+   const finalCards=await admin`select id,revision from private.recall_cards where id in (${mapped[0].card_id},${mapped[1].card_id})`;
+   assert.equal(finalCards.length,2);assert.ok(finalCards.every(x=>x.revision===2));
+  }finally{
+   await admin.unsafe('alter table private.mission_rewards disable trigger shared_project_mission_reward');
+  }
+  await gp.goto(origin+'/today');
+  await gp.getByRole('heading',{name:'Cây 1 ngày',exact:true}).waitFor();
   await gp.getByRole('button',{name:'Đăng xuất'}).click();await gp.waitForURL(origin+'/login');
+  await gp.goto(pilotSessionUrl);await gp.waitForURL(origin+'/login');
   await pilot.ctx.close();
   console.log('Shared engine 05C1 browser: explicit local learner, existing Garden UI, five authoritative answers, reload/resume, canonical reviews, one growth and logout PASS');
+  console.log('Shared engine 05C2 browser: same learner and cards, existing Mission 2D/3D form, context loss and reload, two attempts/evidence/source bindings, seven reviews on five cards, one projected mission point, logout PASS');
  }catch(error){
   // Do not print browser cookies, credentials, request bodies or raw server logs.
   console.error('Browser acceptance failed at stage: '+stage);

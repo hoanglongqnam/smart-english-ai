@@ -2,7 +2,9 @@ import 'server-only';
 import postgres from 'postgres';
 import {configured} from '@/infrastructure/supabase/server';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
-import {createAttemptService,type Actor,type Attempt} from './attempt-service.mjs';
+import {createAttemptService,parseAttempt,type Actor,type Attempt,type Receipt} from './attempt-service.mjs';
+import {sharedMissionLabLearner} from '../shared-learning/local-app-mode.mjs';
+import {createMissionRecallAdapter} from '../shared-learning/mission-recall-adapter.mjs';
 import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
 import {summarizeObjectiveEvidence} from '../mastery/objective-evidence.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,7 +61,24 @@ async function commit(a:Actor,x:Attempt,s:{exerciseId:string;correct:boolean;mod
  const [{result}]=await sql<{result:unknown}[]>`select private.learning_commit(${a.userId}::uuid,${a.sessionId}::uuid,${x.sessionId}::uuid,${x.expectedRevision}::integer,${x.idempotencyKey}::uuid,${x.response}::text,${s.exerciseId}::uuid,${s.correct}::boolean,${s.modelVersion}::text) as result`;
  return result;
 }
-export const submitAttempt=createAttemptService({verifySession:actor,prepare,commit});
+export async function submitAttempt(input:unknown):Promise<Receipt>{
+ const attempt=parseAttempt(input),a=await actor();
+ if(sharedMissionLabLearner(process.env)===a.userId.toLowerCase()){
+  // One server-only transaction. Once selected, never silently use the
+  // legacy scoring write if the mapped card, session or receipt fails.
+  const sql=db();
+  const submit=createMissionRecallAdapter({
+   verifyActor:async()=>a,clock:()=>new Date().toISOString(),
+   transaction:fn=>sql.begin(async tx=>{
+    await tx.unsafe("set local statement_timeout='10s'");
+    await tx.unsafe("set local lock_timeout='10s'");
+    return fn(tx);
+   })
+  });
+  return (await submit(attempt)).attempt;
+ }
+ return createAttemptService({verifySession:async()=>a,prepare,commit})(attempt);
+}
 export function learningError(error:unknown){
  const code=typeof error==='object'&&error!==null&&'code' in error?String(error.code):'';
  if(error instanceof Error&&error.message==='AUTH_REQUIRED')return 'auth';

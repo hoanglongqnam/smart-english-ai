@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sharedGardenLabLearner} from '../src/modules/shared-learning/local-app-mode.mjs';
+import {sharedGardenLabLearner,sharedMissionLabLearner} from '../src/modules/shared-learning/local-app-mode.mjs';
 const id='11111111-2222-3333-4444-555555555555';
 const base={ENABLE_SHARED_GARDEN_LAB:'1',LEARNING_DB_LOCAL_TEST:'1',ENABLE_LEARNING:'1',SHARED_GARDEN_LAB_LEARNER:id,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',LEARNING_DB_URL:'postgresql://smart_english_learning_login:synthetic@localhost:54322/postgres'};
 test('explicit local synthetic learner only',()=>assert.equal(sharedGardenLabLearner(base),id));
@@ -10,4 +10,10 @@ test('never on Vercel or hosted Supabase',()=>{
 });
 test('requires exact restricted login, local test and single canonical UUID',()=>{
  for(const override of [{LEARNING_DB_LOCAL_TEST:'0'},{ENABLE_LEARNING:'0'},{SHARED_GARDEN_LAB_LEARNER:'*'},{SHARED_GARDEN_LAB_LEARNER:id+','+id},{LEARNING_DB_URL:'postgresql://postgres:synthetic@localhost:54322/postgres'},{LEARNING_DB_URL:'postgresql://smart_english_learning_login:synthetic@localhost:54322/postgres?sslmode=disable'}])assert.equal(sharedGardenLabLearner({...base,...override}),null);
+});
+
+test('Mission requires separate opt-in for the same local Garden learner',()=>{
+ assert.equal(sharedMissionLabLearner(base),null);
+ assert.equal(sharedMissionLabLearner({...base,ENABLE_SHARED_MISSION_LAB:'1'}),id);
+ for(const override of [{ENABLE_SHARED_GARDEN_LAB:'0'},{VERCEL:'1'},{LEARNING_DB_LOCAL_TEST:'0'},{NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co'},{SHARED_GARDEN_LAB_LEARNER:'*'}])assert.equal(sharedMissionLabLearner({...base,ENABLE_SHARED_MISSION_LAB:'1',...override}),null);
 });
