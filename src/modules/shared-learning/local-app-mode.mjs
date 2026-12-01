@@ -85,3 +85,7 @@ export function writingMissionLabConfig(env){
 export function speakingStudioLabLearner(env){
  return localLearningLabLearner(env,env?.ENABLE_SPEAKING_STUDIO_LAB,env?.SPEAKING_STUDIO_LAB_LEARNER);
 }
+
+export function companionLabLearner(env){
+ return localLearningLabLearner(env,env?.ENABLE_COMPANION_LAB,env?.COMPANION_LAB_LEARNER);
+}
