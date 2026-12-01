@@ -1,28 +1,26 @@
-// Synthetic local rollback-only rehearsal using the existing mission gateway.
-// The candidate schema is deliberately not installed in the real app yet.
+// Synthetic local rollback-only fixtures on the exact fresh-replayed schema.
+// Projection is disabled by migration; enable only inside this test transaction.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {recallTarget,RECALL_POLICIES} from '../src/modules/shared-learning/identity-contract.mjs';
 import {createSharedRecallReviewService} from '../src/modules/shared-learning/recall-policy.mjs';
 import {createRecallPostgresStore} from '../src/modules/mastery/recall-postgres-store.mjs';
 import {createMissionRecallAdapter} from '../src/modules/shared-learning/mission-recall-adapter.mjs';
 import {createGardenRecallAdapter} from '../src/modules/shared-learning/garden-recall-adapter.mjs';
-const ddl=readFileSync(new URL('../supabase/drafts/shared_engine_gateway.sql',import.meta.url),'utf8');
-const recallDDL=readFileSync(new URL('../supabase/drafts/shared_engine_recall_store.sql',import.meta.url),'utf8');
-const adapterDDL=readFileSync(new URL('../supabase/drafts/shared_engine_mission_adapter.sql',import.meta.url),'utf8');
-const gardenDDL=readFileSync(new URL('../supabase/drafts/shared_engine_garden_adapter.sql',import.meta.url),'utf8');
-const pickerDDL=readFileSync(new URL('../supabase/drafts/shared_engine_daily_picker.sql',import.meta.url),'utf8');
 export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,reviewer,exerciseId,peerSession,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));
  assert.ok(!process.env.VERCEL,'lab only');
  const rollback=new Error('intentional shared gateway rollback');
  const [beforeRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  await assert.rejects(admin.begin(async tx=>{
-  await tx.unsafe(ddl);
-  await tx.unsafe(recallDDL);
-  await tx.unsafe(adapterDDL);
-  await tx.unsafe(gardenDDL);
-  await tx.unsafe(pickerDDL);
+  // Never install schema in this smoke: it must come from migration replay.
+  const [installed]=await tx`select
+   to_regprocedure('private.shared_mission_recall_target(uuid,uuid,uuid)') is not null as gateway,
+   to_regclass('private.mission_recall_sources') is not null as mission,
+   to_regclass('private.garden_recall_sources') is not null as garden,
+   to_regprocedure('private.shared_garden_start(uuid,uuid,text)') is not null as picker,
+   (select tgenabled='D' from pg_trigger where tgrelid='private.mission_rewards'::regclass and tgname='shared_project_mission_reward') as projection_disabled`;
+  assert.deepEqual(installed,{gateway:true,mission:true,garden:true,picker:true,projection_disabled:true});
+  await tx.unsafe('alter table private.mission_rewards enable trigger shared_project_mission_reward');
   // Supabase's local database owner can grant this role to the existing
   // restricted test login but is not necessarily allowed to SET ROLE itself.
   // Grant SET only to the current local owner in this rollback-only transaction.
@@ -278,23 +276,26 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   await denied(q=>review(q)(request),'42501');
   throw rollback;
  }),e=>e===rollback);
- const [after]=await admin`select to_regprocedure('private.shared_mission_recall_target(uuid,uuid,uuid)') is null as gateway_rolled_back,
-  not exists(select 1 from information_schema.columns where table_schema='private' and table_name='recall_cards' and column_name='vocabulary_entry_id') as recall_ddl_rolled_back,
-  to_regclass('private.mission_recall_sources') is null as adapter_ddl_rolled_back,
-  to_regclass('private.garden_recall_sources') is null as garden_ddl_rolled_back,
-  to_regprocedure('private.shared_garden_start(uuid,uuid,text)') is null as picker_ddl_rolled_back,
+ const [after]=await admin`select to_regprocedure('private.shared_mission_recall_target(uuid,uuid,uuid)') is not null as gateway_installed,
+  exists(select 1 from information_schema.columns where table_schema='private' and table_name='recall_cards' and column_name='vocabulary_entry_id') as recall_installed,
+  to_regclass('private.mission_recall_sources') is not null as adapter_installed,
+  to_regclass('private.garden_recall_sources') is not null as garden_installed,
+  to_regprocedure('private.shared_garden_start(uuid,uuid,text)') is not null as picker_installed,
+  (select tgenabled='D' from pg_trigger where tgrelid='private.mission_rewards'::regclass and tgname='shared_project_mission_reward') as projection_disabled,
+  (select count(*)::int from private.exercise_vocabulary_mappings where exercise_id=${exerciseId}) as mappings,
+  (select count(*)::int from private.vocabulary_sessions where user_id=${peer.id}) as garden_sessions,
   (select count(*)::int from private.recall_cards where learner_id=${peer.id}) as recall_cards,
   (select count(*)::int from private.recall_review_events where learner_id=${peer.id}) as recall_events,
   (select revision from private.mission_sessions where id=${peerSession}) as revision,
   (select count(*)::int from private.exercise_attempts where session_id=${peerSession}) as attempts,
   (select count(*)::int from private.reward_ledger where user_id=${peer.id} and source_kind='mission_completion_v1') as rewards,
   exists(select 1 from private.user_roles where user_id=${peer.id} and role='student') as role_restored`;
- assert.deepEqual(after,{gateway_rolled_back:true,recall_ddl_rolled_back:true,adapter_ddl_rolled_back:true,garden_ddl_rolled_back:true,picker_ddl_rolled_back:true,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
+ assert.deepEqual(after,{gateway_installed:true,recall_installed:true,adapter_installed:true,garden_installed:true,picker_installed:true,projection_disabled:true,mappings:0,garden_sessions:0,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
  const [afterRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  assert.deepEqual(afterRole,beforeRole,'temporary test role membership must roll back');
- console.log('Shared engine 04A draft: owned mapped target, retirement, restricted role, atomic mission ledger projection, conflict rollback, exact replay and revocation PASS');
- console.log('Shared engine 04B draft: existing recall store vocabulary identity, pinned provider, legacy history HOLD, retirement, replay and rollback PASS');
- console.log('Shared engine 04C1 draft: real Mission scorer, owned source-bound recall, required receipt, atomic rollback, replay and ACL PASS');
- console.log('Shared engine 04C2 draft: five Garden answers, source-bound FSRS, one growth reward, no legacy review, replay and rollback PASS');
- console.log('Shared engine 04D draft: due-first shared picker, legacy/future exclusion, atomic provision, pinned revision, stale review and legacy write denial PASS');
+ console.log('Shared engine 04A migrated lab: owned mapped target, retirement, restricted role, atomic mission ledger projection, conflict rollback, exact replay and revocation PASS');
+ console.log('Shared engine 04B migrated lab: existing recall store vocabulary identity, pinned provider, legacy history HOLD, retirement, replay and rollback PASS');
+ console.log('Shared engine 04C1 migrated lab: real Mission scorer, owned source-bound recall, required receipt, atomic rollback, replay and ACL PASS');
+ console.log('Shared engine 04C2 migrated lab: five Garden answers, source-bound FSRS, one growth reward, no legacy review, replay and rollback PASS');
+ console.log('Shared engine 04D migrated lab: due-first shared picker, legacy/future exclusion, atomic provision, pinned revision, stale review and legacy write denial PASS');
 }
