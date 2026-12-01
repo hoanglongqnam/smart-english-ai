@@ -127,6 +127,15 @@ jobs:
           path: bootstrap-output/migrations/*_reading_catalog.sql
           retention-days: 7
           if-no-files-found: error
+      - name: Generate or verify Reading Assessment migration
+        run: bash scripts/generate-reading-assessment-migration.sh
+      - name: Export exact Reading Assessment migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-reading-assessment-migration
+          path: bootstrap-output/migrations/*_reading_assessment.sql
+          retention-days: 7
+          if-no-files-found: error
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -198,3 +207,4 @@ jobs:
           cmp supabase/drafts/shared_engine_mapping_ledger.sql "$shared_migration"
           bash scripts/generate-shared-engine-integration.sh --verify-only
           bash scripts/generate-reading-catalog-migration.sh --verify-only
+          bash scripts/generate-reading-assessment-migration.sh --verify-only
