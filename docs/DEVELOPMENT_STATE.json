@@ -96,25 +96,52 @@
       "sha": "ec58b2dbcc43dd70cc41e1d84baf0e6ec5e6e751",
       "ciRunId": 46471117545,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "06C.navigation-npc",
+      "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
+      "ciRunId": 46553992558,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06D.mission-equivalence",
+      "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
+      "ciRunId": 46553992558,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06E.mobile-performance",
+      "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
+      "ciRunId": 46553992558,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "06C.navigation-npc",
+    "id": "shared-engine.identity-contract",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
     {
-      "id": "06D.mission-equivalence",
-      "scope": "Bind authenticated existing Mission Engine in 2D and 3D; identical prompts, actions, progress and immutable evidence; browser and concurrency regression."
+      "id": "shared-engine.recall-policy",
+      "scope": "Versioned shared ts-fsrs policy and explicit legacy state reconciliation, no silent conversion."
     },
     {
-      "id": "06E.mobile-performance",
-      "scope": "Owner revised 2026-12-01: exact integrated CI, production lazy scene <=3 MB, mobile-emulated interaction, frame diagnostic and WebGL fallback. Physical phone and field metrics deferred to Phase 10/pilot; no real-device PASS claim."
+      "id": "shared-engine.mapping-ledger",
+      "scope": "Reviewed vocabulary mapping and typed source ledger migration plan, preserving historical events."
+    },
+    {
+      "id": "shared-engine.gateway-integration",
+      "scope": "Trusted actor/session and atomic recall/reward adapters for Garden and Mission."
+    },
+    {
+      "id": "shared-engine.acceptance",
+      "scope": "Synthetic migration/replay, concurrency, rollback, real Auth and browser regression; independent review."
     },
     {
       "id": "07A.reading-vocabulary",
-      "scope": "Reviewed original reading/vocabulary activities and skill-specific rubrics using shared engine."
+      "scope": "Reviewed original reading/vocabulary activities and skill-specific rubrics using shared engine.",
+      "manualGate": true
     },
     {
       "id": "07B.listening",
