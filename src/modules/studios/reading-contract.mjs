@@ -19,9 +19,9 @@ export const READING_DIMENSIONS=Object.freeze({
 // The caller must bind the publication, exercise, objective and review IDs
 // to real active immutable records. This function cannot verify provenance.
 export function readingActivity(record,verifiedMappings){
- if(!exact(record,['exerciseVersionId','publicationId','objectiveId','objective','exercise','rubric','reviewId','rightsReviewId'])||
- ![record.exerciseVersionId,record.publicationId,record.objectiveId,record.reviewId,record.rightsReviewId].every(id)||
- record.reviewId===record.rightsReviewId)invalid();
+ if(!exact(record,['exerciseVersionId','publicationId','objectiveId','objective','exercise','rubric','reviewId','rightsReview'])||
+ ![record.exerciseVersionId,record.publicationId,record.objectiveId,record.reviewId].every(id)||
+ !exact(record.rightsReview,['revisionId','dimension'])||record.rightsReview.revisionId!==record.publicationId||record.rightsReview.dimension!=='rights')invalid();
  const objective=validateObjective(record.objective);
  if(objective.skill!=='reading')invalid();
  const exercise=parseExercise(record.exercise),rubric=record.rubric;

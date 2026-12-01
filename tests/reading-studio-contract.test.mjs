@@ -17,7 +17,7 @@ const exercises=[
 const dimensions=['literal','inference','vocabulary_context'];
 const record=i=>({exerciseVersionId:id(10+i),publicationId,objectiveId,objective,exercise:exercises[i],
  rubric:{version:READING_RUBRIC_VERSION,dimension:dimensions[i],criterion:['Find the stated opening time.','Use arrival and opening times to infer the reason for waiting.','Recognize the contextual meaning of arrives.'][i],recallIntent:i===2?'single-vocabulary':'none'},
- reviewId:id(20+i),rightsReviewId:id(30+i)});
+ reviewId:id(20+i),rightsReview:{revisionId:publicationId,dimension:'rights'}});
 const mapping={exerciseVersionId:id(12),reviewId:id(40),target:{kind:'vocabulary',entryId:id(41),version:1}};
 const activities=()=>[0,1,2].map(i=>readingActivity(record(i),[mapping]));
 test('original synthetic reading uses one existing scoring path and no answer key in activity',()=>{
@@ -41,7 +41,7 @@ test('only explicit reviewed single-word contextual task can propose a canonical
 });
 test('reject missing provenance fields, wrong objective skill, embedded key or unexpected fields',()=>{
  const r=record(0);
- for(const patch of [{publicationId:'draft'},{reviewId:r.rightsReviewId},{objective:{...objective,skill:'writing'}},{exercise:{...r.exercise,answerKey:'option-a'}},{approved:true},{rubric:{...r.rubric,dimension:'proficiency'}}])assert.throws(()=>readingActivity({...r,...patch},[]));
+ for(const patch of [{publicationId:'draft'},{rightsReview:{revisionId:id(99),dimension:'rights'}},{rightsReview:{revisionId:publicationId,dimension:'pedagogy'}},{objective:{...objective,skill:'writing'}},{exercise:{...r.exercise,answerKey:'option-a'}},{approved:true},{rubric:{...r.rubric,dimension:'proficiency'}}])assert.throws(()=>readingActivity({...r,...patch},[]));
 });
 test('reuse open cloze and gapped text without single-word FSRS attribution',()=>{
  const r=record(2);
