@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId,retireReading}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:readingId};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -388,12 +388,45 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await s.waitForURL(origin+'/login');
   await studentBrowser.ctx.close();
   console.log('Chromium authenticated Studio draft/review/publish/withdraw and Mission 2D resume/completion/logout PASS; same mission form, 3D submit, context loss, 2D resume and exact evidence/reward PASS');
+  stage='reading studio preview without authentication';
+  const guest=await context(),guestPage=await guest.newPage();
+  await guestPage.goto(origin+'/reading-lab');await guestPage.waitForURL(origin+'/login');
+  await guest.close();
+  stage='reading studio reviewed preview';
+  const rb=await login(student),rp=rb.page;
+  await rp.getByRole('link',{name:'Reading Studio — xem trước',exact:true}).click();
+  await rp.waitForURL(origin+'/reading-lab');
+  await rp.getByRole('heading',{name:'A walk to the park',exact:true}).waitFor();
+  await rp.getByText('Go straight. Turn left at the park.',{exact:true}).waitFor();
+  await rp.getByText('Where should you turn left?',{exact:true}).waitFor();
+  await rp.getByText('At the park',{exact:true}).waitFor();
+  const html=await rp.content();
+  assert.ok(!html.includes('Internal rubric only.'));
+  assert.ok(!html.includes('correctOptionId'));
+  assert.equal(await rp.locator('main form').count(),0);
+  await rp.reload();
+  await rp.getByRole('heading',{name:'A walk to the park',exact:true}).waitFor();
+  const [readingCounts]=await admin`select
+   (select count(*)::int from private.exercise_attempts where exercise_id=${readingId}) as attempts,
+   (select count(*)::int from private.recall_cards where exercise_id=${readingId}) as cards`;
+  assert.deepEqual(readingCounts,{attempts:0,cards:0});
+  stage='reading studio retirement';
+  await retireReading();
+  await rp.reload();await rp.getByRole('heading',{name:'Bài đọc không khả dụng',exact:true}).waitFor();
+  assert.equal(await rp.getByText('Go straight. Turn left at the park.',{exact:true}).count(),0);
+  await rp.goto(origin+'/today');await rp.getByRole('button',{name:'Đăng xuất'}).click();await rp.waitForURL(origin+'/login');
+  await rb.ctx.close();
   stage='shared Garden browser fixture';
   for(let n=1;n<=5;n++){
    await admin`insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
     values(${'browser-garden-'+stamp+'-'+n},${'Browser meaning '+n},'noun','A1','Synthetic sentence.','Local browser only','approved',${author.id},${reviewer.id},'Synthetic review')`;
   }
   const pilot=await login(sharedGardenStudent),gp=pilot.page;
+  stage='reading studio other learner denial';
+  assert.equal(await gp.getByRole('link',{name:'Reading Studio — xem trước',exact:true}).count(),0);
+  const deniedReading=await gp.goto(origin+'/reading-lab');assert.equal(deniedReading?.status(),404);
+  await gp.goto(origin+'/today');
+  console.log('Reading Studio 07A4A browser: real reviewed passage, safe projection, reload, no assessment writes, retirement and authenticated learner isolation PASS');
   const dialog=gp.locator('dialog[open]');
   await dialog.waitFor();
   await dialog.getByRole('button',{name:'Tưới cây ngay 💧',exact:true}).click();

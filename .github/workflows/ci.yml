@@ -55,6 +55,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/today)" = 307
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/studio)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/learn)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/reading-lab)" = 404
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

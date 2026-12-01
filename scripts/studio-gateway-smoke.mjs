@@ -224,7 +224,11 @@ try{
  const sharedMissionTitle='Shared recall - synthetic directions';
  const [{id:sharedMissionId}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids)
  values(${'shared-mission-'+stamp},1,${sharedMissionTitle},array[${sharedFirstId}::uuid,${sharedSecondId}::uuid]) returning id`;
- await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
+ const readingEnvelope={id:'reading-browser-'+stamp,version:1,type:'single-choice',taskKind:'reading-comprehension',prompt:'Where should you turn left?',options:[{id:'option-a',label:'At the park'},{id:'option-b',label:'At the museum'}]};
+ const readingId=await exercise(readingEnvelope,{exerciseId:readingEnvelope.id,version:1,type:'single-choice',correctOptionId:'option-a'});
+ await admin`insert into private.reading_rubrics(exercise_id,reviewer_id,dimension,criterion,recall_intent)
+ values(${readingId},${reviewer.id},'literal','Identify the park as the turning point. Internal rubric only.','none')`;
+ await browserAcceptance({readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');
