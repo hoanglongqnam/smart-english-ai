@@ -12,3 +12,9 @@ export function sharedGardenLabLearner(env){
   return id;
  }catch{return null;}
 }
+
+// Mission joins the same explicitly selected Garden learner. No standalone
+// Mission-only enablement or wildcard/account override is permitted.
+export function sharedMissionLabLearner(env){
+ return env?.ENABLE_SHARED_MISSION_LAB==='1'?sharedGardenLabLearner(env):null;
+}

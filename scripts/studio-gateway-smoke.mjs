@@ -214,7 +214,14 @@ try{
  console.log('Learning integration: two exercise types, 8 start/attempt retries, revision race, evidence and reward PASS');
  const browserStudent=await account('browser-student'),sharedBrowserStudent=await account('shared-browser-garden');
  await admin`insert into private.user_roles(user_id,role) values(${browserStudent.id},'student'),(${sharedBrowserStudent.id},'student')`;
- await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent});
+ // Separate reviewed exercise versions for the shared browser fixture.
+ const sharedFirst={...first,id:'shared-choice-'+stamp},sharedSecond={...second,id:'shared-short-'+stamp};
+ const sharedFirstId=await exercise(sharedFirst,{...firstKey,exerciseId:sharedFirst.id});
+ const sharedSecondId=await exercise(sharedSecond,{...secondKey,exerciseId:sharedSecond.id});
+ const sharedMissionTitle='Shared recall - synthetic directions';
+ const [{id:sharedMissionId}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids)
+ values(${'shared-mission-'+stamp},1,${sharedMissionTitle},array[${sharedFirstId}::uuid,${sharedSecondId}::uuid]) returning id`;
+ await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');
