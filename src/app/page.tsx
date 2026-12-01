@@ -6,7 +6,7 @@ import styles from './home.module.css';
 
 const features=[
   {id:'grammar',title:'Ngữ pháp',description:'Khám phá cấu trúc câu, luyện tập theo chủ đề từ dễ đến khó.',tone:'violet',status:'Thử ngay',href:'#grammar-preview'},
-  {id:'placement',title:'Kiểm tra trình độ',description:'Hiểu điểm xuất phát để xây dựng lộ trình phù hợp.',tone:'blue',status:'Đang phát triển'},
+  {id:'placement',title:'Kiểm tra trình độ',description:'Hiểu điểm xuất phát để xây dựng lộ trình phù hợp.',tone:'blue',status:'Thử ngay',href:'/placement'},
   {id:'ai-tutor',title:'Gia sư AI',description:'Luyện hội thoại có hướng dẫn với robot. AI trực tuyến đang phát triển.',tone:'purple',status:'Thử hội thoại',href:'#mascot-launcher'},
   {id:'review',title:'Ôn tập lỗi sai',description:'Học từ những câu chưa đúng và củng cố kiến thức.',tone:'peach',status:'Đang phát triển'},
   {id:'progress',title:'Tiến độ học tập',description:'Theo dõi mục tiêu và sự tiến bộ qua từng nhiệm vụ.',tone:'mint',status:'Đang phát triển'},
@@ -36,7 +36,7 @@ export default function Home(){
           <p className={styles.subtitle}>Luyện tập theo trình độ, hiểu từng lỗi sai và theo dõi hành trình học tập. Tiến bộ mỗi ngày theo nhịp học của bạn.</p>
           <div className={styles.actions}>
             <a href="#grammar-preview" className={styles.primaryCta}><span aria-hidden="true">▶</span> Bắt đầu luyện tập <span aria-hidden="true">→</span></a>
-            <a href="#placement" className={styles.secondaryCta}><span aria-hidden="true">▥</span> Kiểm tra trình độ</a>
+            <Link href="/placement" className={styles.secondaryCta}><span aria-hidden="true">▥</span> Kiểm tra trình độ</Link>
           </div>
           <p className={styles.heroNote}>Foundation Preview · Học thử không cần tài khoản.</p>
         </div>
@@ -55,7 +55,7 @@ export default function Home(){
             <FeatureIcon id={feature.id}/>
             <div className={styles.featureCopy}>
               <h3>{feature.title}</h3><p>{feature.description}</p>
-              {'href' in feature?<a href={feature.href} className={styles.featureLink}>{feature.status}<span className={styles.cardArrow} aria-hidden="true">→</span></a>:<small className={styles.featureStatus}>{feature.status}</small>}
+              {'href' in feature?<Link href={feature.href} className={styles.featureLink}>{feature.status}<span className={styles.cardArrow} aria-hidden="true">→</span></Link>:<small className={styles.featureStatus}>{feature.status}</small>}
             </div>
           </article>)}
         </div>
