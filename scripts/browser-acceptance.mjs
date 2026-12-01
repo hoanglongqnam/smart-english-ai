@@ -442,7 +442,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    stage='shared Mission start';
    await gp.goto(origin+'/learn');
    await gp.locator('article').filter({has:gp.getByRole('heading',{name:sharedMission.title,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();
-   await gp.waitForURL(/\\/learn\\/[0-9a-f-]{36}$/);
+  await gp.waitForURL(/\/learn\/[0-9a-f-]{36}$/);
    pilotSessionUrl=gp.url();
    const sid=pilotSessionUrl.split('/').at(-1);
    await gp.getByRole('heading',{name:'Which way at the park?',exact:true}).waitFor();
