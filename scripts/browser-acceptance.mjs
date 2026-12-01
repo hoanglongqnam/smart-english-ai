@@ -480,12 +480,21 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    }else{
     await ap.getByRole('radio',{name:'Without turning',exact:true}).check();
     // Missing canonical card must fail without an attempt. No fallback.
-    await submit.click();await ap.getByRole('alert').waitFor();
+    await submit.click();
+    // Wait for the rejected action's own redirect, not a transient generic alert.
+    await ap.waitForURL(u=>u.pathname==='/reading-assessment'&&u.searchParams.get('activity')===v.key&&u.searchParams.has('status'));
+    await ap.getByText('Chưa ghi nhận yêu cầu mới. Tiến độ hiện tại đã được tải lại.',{exact:true}).waitFor();
     const [{attempts}]=await admin`select count(*)::int as attempts from private.exercise_attempts where session_id=${variantSession}`;
     assert.equal(attempts,0);
     const initial={dueAt:new Date().toISOString(),lastReviewAt:null,stability:0,difficulty:0,elapsedDays:0,scheduledDays:0,reps:0,lapses:0,learningSteps:0,state:0};
     await admin`insert into private.recall_cards(learner_id,vocabulary_entry_id,vocabulary_entry_version,scheduler,data)
      values(${assessmentStudent.id},${contextWord},1,'ts-fsrs@5.4.2/FSRS-6',${JSON.stringify(initial)}::text::jsonb)`;
+    // Start the retry from the authoritative page after provisioning the card.
+    // The original mission session and revision must survive the failed attempt.
+    const retryPage=await ap.goto(url,{waitUntil:'load'});
+    assert.equal(retryPage?.status(),200);
+    assert.equal(await ap.locator('input[name=sessionId]').inputValue(),variantSession);
+    assert.equal(await ap.locator('input[name=expectedRevision]').inputValue(),'0');
     await ap.getByRole('radio',{name:'Without turning',exact:true}).check();
    }
    await submit.click();await ap.getByRole('heading',{name:'Hoàn thành bài đọc!',exact:true}).waitFor();
