@@ -1,9 +1,8 @@
 // The synthetic app pilot is intentionally impossible on hosted endpoints.
 // No browser input, cookie, query parameter or public env flag selects it.
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export function sharedGardenLabLearner(env){
- if(env?.ENABLE_SHARED_GARDEN_LAB!=='1'||env.VERCEL||env.LEARNING_DB_LOCAL_TEST!=='1'||env.ENABLE_LEARNING!=='1')return null;
- const id=env.SHARED_GARDEN_LAB_LEARNER;
+function localLearningLabLearner(env,flag,id){
+ if(flag!=='1'||env?.VERCEL||env?.LEARNING_DB_LOCAL_TEST!=='1'||env?.ENABLE_LEARNING!=='1')return null;
  if(typeof id!=='string'||!uuid.test(id))return null;
  try{
   const api=new URL(env.NEXT_PUBLIC_SUPABASE_URL),db=new URL(env.LEARNING_DB_URL);
@@ -11,6 +10,18 @@ export function sharedGardenLabLearner(env){
   if(!/^postgres(ql)?:$/.test(db.protocol)||!['127.0.0.1','localhost'].includes(db.hostname)||decodeURIComponent(db.username)!=='smart_english_learning_login'||!db.password||db.search||db.hash)return null;
   return id;
  }catch{return null;}
+}
+
+export function sharedGardenLabLearner(env){
+ return localLearningLabLearner(env,env?.ENABLE_SHARED_GARDEN_LAB,env?.SHARED_GARDEN_LAB_LEARNER);
+}
+
+// Reading preview has an independent explicit synthetic learner and exercise.
+// No query parameter, cookie or browser input chooses either identifier.
+export function readingStudioLabConfig(env){
+ const learnerId=localLearningLabLearner(env,env?.ENABLE_READING_STUDIO_LAB,env?.READING_STUDIO_LAB_LEARNER);
+ const exerciseId=env?.READING_STUDIO_LAB_EXERCISE;
+ return learnerId&&typeof exerciseId==='string'&&uuid.test(exerciseId)?Object.freeze({learnerId,exerciseId}):null;
 }
 
 // Mission joins the same explicitly selected Garden learner. No standalone
