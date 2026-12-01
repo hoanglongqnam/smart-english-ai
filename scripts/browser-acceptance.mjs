@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment,assessmentVariants,contextWord}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants)};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -455,6 +455,58 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await retireAssessment();
   await ap.goto(origin+'/reading-assessment');await ap.getByRole('heading',{name:'Bài đọc không khả dụng',exact:true}).waitFor();
   assert.deepEqual(await readingAssessmentCounts(),{attempts:1,evidence:1,bindings:0,rewards:1,cards:0});
+  // All four variants use their own immutable one-step Mission and the same adapter.
+  for(const v of assessmentVariants){
+   stage='reading variant '+v.key;
+   const url=origin+'/reading-assessment?activity='+v.key;
+   await ap.goto(url);
+   await ap.getByRole('button',{name:'Bắt đầu bài đọc',exact:true}).click();
+   await ap.locator('input[name=sessionId]').waitFor({state:'attached'});
+   const variantSession=await ap.locator('input[name=sessionId]').inputValue();
+   assert.ok(!(await ap.content()).match(/correctSlots|acceptedSlots|correctGaps|correctOptionId|Internal variant rubric only\./));
+   const submit=ap.getByRole('button',{name:'Gửi câu trả lời',exact:true});
+   if(v.key==='cloze'){
+    assert.equal(await submit.isDisabled(),true);
+    await ap.getByRole('combobox',{name:'Chỗ trống 1',exact:true}).selectOption('item-1');
+    await ap.getByRole('combobox',{name:'Chỗ trống 2',exact:true}).selectOption('item-1');
+   }else if(v.key==='open-cloze'){
+    assert.equal(await submit.isDisabled(),true);
+    await ap.getByLabel('Chỗ trống 1',{exact:true}).fill('straight');
+    await ap.getByLabel('Chỗ trống 2',{exact:true}).fill('left');
+   }else if(v.key==='gapped'){
+    assert.equal(await submit.isDisabled(),true);
+    await ap.getByRole('combobox',{name:'Khoảng trống 1',exact:true}).selectOption('item-1');
+    await ap.getByRole('combobox',{name:'Khoảng trống 2',exact:true}).selectOption('item-2');
+   }else{
+    await ap.getByRole('radio',{name:'Without turning',exact:true}).check();
+    // Missing canonical card must fail without an attempt. No fallback.
+    await submit.click();await ap.getByRole('alert').waitFor();
+    const [{attempts}]=await admin`select count(*)::int as attempts from private.exercise_attempts where session_id=${variantSession}`;
+    assert.equal(attempts,0);
+    const initial={dueAt:new Date().toISOString(),lastReviewAt:null,stability:0,difficulty:0,elapsedDays:0,scheduledDays:0,reps:0,lapses:0,learningSteps:0,state:0};
+    await admin`insert into private.recall_cards(learner_id,vocabulary_entry_id,vocabulary_entry_version,scheduler,data)
+     values(${assessmentStudent.id},${contextWord},1,'ts-fsrs@5.4.2/FSRS-6',${JSON.stringify(initial)}::text::jsonb)`;
+    await ap.getByRole('radio',{name:'Without turning',exact:true}).check();
+   }
+   await submit.click();await ap.getByRole('heading',{name:'Hoàn thành bài đọc!',exact:true}).waitFor();
+   await ap.getByText('Câu trả lời chính xác.',{exact:true}).waitFor();
+   await ap.reload();await ap.getByRole('heading',{name:'Hoàn thành bài đọc!',exact:true}).waitFor();
+   const [counts]=await admin`select
+    (select count(*)::int from private.exercise_attempts where session_id=${variantSession} and exercise_id=${v.exerciseId}) as attempts,
+    (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${variantSession} and e.correct and e.support='independent') as evidence,
+    (select count(*)::int from private.mission_recall_sources b join private.exercise_attempts a on a.id=b.attempt_id where a.session_id=${variantSession}) as bindings,
+    (select count(*)::int from private.mission_rewards where session_id=${variantSession}) as rewards`;
+   assert.deepEqual(counts,{attempts:1,evidence:1,bindings:v.key==='context'?1:0,rewards:1});
+  }
+  const [contextCounts]=await admin`select
+   (select count(*)::int from private.recall_cards where learner_id=${assessmentStudent.id} and vocabulary_entry_id=${contextWord} and revision=1) as cards,
+   (select count(*)::int from private.recall_review_events where learner_id=${assessmentStudent.id} and (receipt->>'rating')::int=3) as reviews,
+   (select count(*)::int from private.fsrs_review_logs where user_id=${assessmentStudent.id}) as legacy`;
+  assert.deepEqual(contextCounts,{cards:1,reviews:1,legacy:0});
+  assert.equal(await ap.goto(origin+'/reading-assessment?activity=unknown').then(r=>r?.status()),404);
+  await admin`update private.vocabulary_entries set review_status='retired' where id=${contextWord}`;
+  await ap.goto(origin+'/reading-assessment?activity=context');await ap.getByRole('heading',{name:'Bài đọc không khả dụng',exact:true}).waitFor();
+  console.log('Reading Studio 07A6A browser: cloze choice, open cloze, gapped text and mapped context, missing-card rollback, canonical receipt and retirement PASS');
   await ap.goto(origin+'/today');await ap.getByRole('button',{name:'Đăng xuất'}).click();await ap.waitForURL(origin+'/login');
   await ap.goto(origin+'/reading-assessment');await ap.waitForURL(origin+'/login');
   await ab.ctx.close();

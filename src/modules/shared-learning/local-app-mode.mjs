@@ -42,3 +42,26 @@ export function readingAssessmentLabConfig(env){
 export function vocabularyStudioLabLearner(env){
  return env?.ENABLE_VOCABULARY_STUDIO_LAB==='1'?sharedGardenLabLearner(env):null;
 }
+
+// Bounded server-configured synthetic activities, all for the same learner.
+// A browser may choose a listed label, never supply a target or mission ID.
+export function readingAssessmentLabActivities(env){
+ const base=readingAssessmentLabConfig(env);
+ if(!base)return [];
+ const list=[Object.freeze({...base,key:'literal'})];
+ try{
+  const raw=env.READING_ASSESSMENT_LAB_VARIANTS;
+  if(raw===undefined||raw==='')return Object.freeze(list);
+  if(typeof raw!=='string'||raw.length>2048)return [];
+  const variants=JSON.parse(raw);
+  if(!Array.isArray(variants)||variants.length>4)return [];
+  for(const v of variants){
+   if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==3||
+    !['cloze','open-cloze','gapped','context'].includes(v.key)||
+    typeof v.exerciseId!=='string'||!uuid.test(v.exerciseId)||typeof v.missionId!=='string'||!uuid.test(v.missionId)||
+    list.some(x=>x.key===v.key||x.exerciseId===v.exerciseId||x.missionId===v.missionId))return [];
+   list.push(Object.freeze({...v,learnerId:base.learnerId}));
+  }
+  return Object.freeze(list);
+ }catch{return [];}
+}

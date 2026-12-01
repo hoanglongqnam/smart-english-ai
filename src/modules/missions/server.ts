@@ -3,7 +3,7 @@ import postgres from 'postgres';
 import {configured} from '@/infrastructure/supabase/server';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
 import {createAttemptService,parseAttempt,type Actor,type Attempt,type Receipt} from './attempt-service.mjs';
-import {sharedMissionLabLearner,readingAssessmentLabConfig} from '../shared-learning/local-app-mode.mjs';
+import {sharedMissionLabLearner,readingAssessmentLabConfig,readingAssessmentLabActivities} from '../shared-learning/local-app-mode.mjs';
 import {createMissionRecallAdapter} from '../shared-learning/mission-recall-adapter.mjs';
 import {parseExercise,type Exercise} from '../exercises/renderer-contract.mjs';
 import {summarizeObjectiveEvidence} from '../mastery/objective-evidence.mjs';
@@ -34,12 +34,12 @@ export async function listMissions(){
  const a=await actor(),sql=db();
  const [{result}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${a.userId}::uuid,${a.sessionId}::uuid) as result`;
  if(!Array.isArray(result))throw new Error('LEARNING_RESULT');
- return result.filter(m=>m.id!==readingAssessmentLabConfig(process.env)?.missionId);
+ return result.filter(m=>m.id!==readingAssessmentLabConfig(process.env)?.missionId&&!readingAssessmentLabActivities(process.env).some(x=>x.missionId===m.id));
 }
 export async function startMission(id:unknown){
  if(!validId(id))throw new TypeError('invalid mission');
  const a=await actor(),sql=db(),reading=readingAssessmentLabConfig(process.env);
- if(reading&&(reading.learnerId===a.userId.toLowerCase()||reading.missionId===id.toLowerCase()))throw new Error('READING_PILOT_BOUNDARY');
+ if(reading&&(reading.learnerId===a.userId.toLowerCase()||reading.missionId===id.toLowerCase()||readingAssessmentLabActivities(process.env).some(x=>x.missionId===id.toLowerCase())))throw new Error('READING_PILOT_BOUNDARY');
  const [{result}]=await sql<{result:string}[]>`select private.learning_start(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
  if(!validId(result))throw new Error('LEARNING_RESULT');
  return result;

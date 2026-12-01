@@ -1,22 +1,23 @@
 import 'server-only';
 import {verifiedActor} from '@/infrastructure/supabase/verified-actor';
 import {learningEnabled,learningDatabase,validId,type MissionSummary,type MissionState} from '@/modules/missions/server';
-import {readingAssessmentLabConfig} from '@/modules/shared-learning/local-app-mode.mjs';
+import {readingAssessmentLabActivities} from '@/modules/shared-learning/local-app-mode.mjs';
 import {assembleReadingCatalogEntry,type ReadingLearnerView} from './reading-catalog.mjs';
 import {createReadingAssessmentAdapter} from './reading-assessment-adapter.mjs';
 import {parseAttempt} from '../missions/attempt-service.mjs';
-export function readingAssessmentEnabled(){return learningEnabled()&&Boolean(readingAssessmentLabConfig(process.env))}
-export function readingAssessmentVisible(userId:string){return readingAssessmentEnabled()&&readingAssessmentLabConfig(process.env)?.learnerId===userId.toLowerCase()}
-async function access(){
- const config=readingAssessmentLabConfig(process.env);
+export function readingAssessmentEnabled(){return learningEnabled()&&readingAssessmentLabActivities(process.env).length>0}
+export function readingAssessmentVisible(userId:string){return readingAssessmentEnabled()&&readingAssessmentLabActivities(process.env)[0]?.learnerId===userId.toLowerCase()}
+export function readingAssessmentKeys(){return readingAssessmentLabActivities(process.env).map(x=>x.key)}
+async function access(key:string){
+ const config=readingAssessmentLabActivities(process.env).find(x=>x.key===key);
  if(!config||!learningEnabled())return null;
  const actor=await verifiedActor();
  if(actor.userId.toLowerCase()!==config.learnerId)return null;
  return {config,actor,sql:learningDatabase()};
 }
 export type ReadingAssessmentView={view:ReadingLearnerView;session:{id:string;revision:number;completed:boolean;lastCorrect:boolean|null}|null};
-export async function loadReadingAssessment():Promise<ReadingAssessmentView|null>{
- const accessInfo=await access();if(!accessInfo)return null;
+export async function loadReadingAssessment(key:string):Promise<ReadingAssessmentView|null>{
+ const accessInfo=await access(key);if(!accessInfo)return null;
  const {config,actor,sql}=accessInfo;
  return sql.begin(async tx=>{
   await tx.unsafe("set local statement_timeout='10s'");
@@ -33,7 +34,7 @@ export async function loadReadingAssessment():Promise<ReadingAssessmentView|null
    snapshot=result;
   }
   const {learnerView:view}=assembleReadingCatalogEntry(snapshot);
-  if(view.exerciseVersionId!==config.exerciseId||view.exercise.type!=='single-choice')throw new Error('READING_RESULT');
+  if(view.exerciseVersionId!==config.exerciseId)throw new Error('READING_RESULT');
   if(!mission.sessionId)return {view,session:null};
   const [{result:state}]=await tx<{result:MissionState}[]>`select private.learning_state(${actor.userId}::uuid,${actor.sessionId}::uuid,${mission.sessionId}::uuid) as result`;
   if(state.sessionId!==mission.sessionId||state.stepCount!==1||typeof state.completed!=='boolean'||!Number.isInteger(state.revision)||state.revision!==(state.completed?1:0)||state.stepIndex!==state.revision||(state.completed?typeof state.lastCorrect!=='boolean':state.lastCorrect!==null))throw new Error('READING_RESULT');
@@ -41,8 +42,8 @@ export async function loadReadingAssessment():Promise<ReadingAssessmentView|null
   return {view,session:{id:state.sessionId,revision:state.revision,completed:state.completed,lastCorrect:state.lastCorrect}};
  });
 }
-export async function startReadingAssessment(){
- const accessInfo=await access();if(!accessInfo)throw new Error('READING_FORBIDDEN');
+export async function startReadingAssessment(key:string){
+ const accessInfo=await access(key);if(!accessInfo)throw new Error('READING_FORBIDDEN');
  const {config,actor,sql}=accessInfo;
  return sql.begin(async tx=>{
   await tx.unsafe("set local statement_timeout='10s'");
@@ -51,11 +52,11 @@ export async function startReadingAssessment(){
   if(!validId(id))throw new Error('READING_RESULT');
   const [{result}]=await tx<{result:unknown}[]>`select private.reading_assessment_guard(${actor.userId}::uuid,${actor.sessionId}::uuid,${id}::uuid,${config.exerciseId}::uuid) as result`;
   const {learnerView}=assembleReadingCatalogEntry(result);
-  if(learnerView.exerciseVersionId!==config.exerciseId||learnerView.exercise.type!=='single-choice')throw new Error('READING_RESULT');
+  if(learnerView.exerciseVersionId!==config.exerciseId)throw new Error('READING_RESULT');
  });
 }
-export async function submitReadingAssessment(input:unknown){
- const attempt=parseAttempt(input),accessInfo=await access();if(!accessInfo)throw new Error('READING_FORBIDDEN');
+export async function submitReadingAssessment(key:string,input:unknown){
+ const attempt=parseAttempt(input),accessInfo=await access(key);if(!accessInfo)throw new Error('READING_FORBIDDEN');
  const {config,actor,sql}=accessInfo;
  // Match the configured mission's owned session; do not let a caller choose another mission.
  const [{result:items}]=await sql<{result:MissionSummary[]}[]>`select private.learning_list(${actor.userId}::uuid,${actor.sessionId}::uuid) as result`;

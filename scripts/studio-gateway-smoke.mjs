@@ -236,7 +236,28 @@ try{
  values(${assessmentId},${reviewer.id},'literal','Internal assessment rubric only.','none')`;
  const [{id:assessmentMission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids)
  values(${'reading-assessment-browser-mission-'+stamp},1,'Reading assessment synthetic mission',array[${assessmentId}::uuid]) returning id`;
- await browserAcceptance({assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
+ const [{id:contextWord}]=await admin`insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
+ values('straight','thẳng','adverb','A1','Go straight.','Synthetic original','approved',${author.id},${reviewer.id},'Synthetic contextual review') returning id`;
+ const options=(...labels)=>labels.map((label,i)=>({id:'item-'+(i+1),label}));
+ const variants=[
+  {key:'cloze',envelope:{type:'cloze-choice',prompt:'Go ___ and turn ___ at the park.',options:[],slots:[options('straight','back'),options('left','right')]},answer:{correctSlots:['item-1','item-1']},dimension:'literal'},
+  {key:'open-cloze',envelope:{type:'multi-blank',taskKind:'open-cloze',prompt:'Go ___ and turn ___.',options:[]},answer:{acceptedSlots:[['straight'],['left']]},dimension:'literal'},
+  {key:'gapped',envelope:{type:'gapped-text',prompt:'Follow these directions: ___ Then: ___',options:options('Go straight.','Turn left at the park.','Turn right at the museum.')},answer:{correctGaps:['item-1','item-2']},dimension:'literal'},
+  {key:'context',envelope:{type:'single-choice',taskKind:'reading-comprehension',prompt:'What does “straight” mean in this direction?',options:options('Without turning','Backwards')},answer:{correctOptionId:'item-1'},dimension:'vocabulary_context'}
+ ];
+ const assessmentVariants=[];
+ for(const v of variants){
+  const envelope={...v.envelope,id:'reading-variant-'+v.key+'-'+stamp,version:1};
+  const exerciseId=await exercise(envelope,{exerciseId:envelope.id,version:1,type:envelope.type,...v.answer});
+  if(v.key==='context')await admin`insert into private.exercise_vocabulary_mappings(exercise_id,entry_id,entry_version,reviewer_id,review_note)
+   values(${exerciseId},${contextWord},1,${reviewer.id},'Synthetic contextual sense binding')`;
+  await admin`insert into private.reading_rubrics(exercise_id,reviewer_id,dimension,criterion,recall_intent)
+   values(${exerciseId},${reviewer.id},${v.dimension},'Internal variant rubric only.',${v.key==='context'?'single-vocabulary':'none'})`;
+  const [{id:missionId}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids)
+   values(${'reading-variant-mission-'+v.key+'-'+stamp},1,${'Reading variant '+v.key},array[${exerciseId}::uuid]) returning id`;
+  assessmentVariants.push({key:v.key,exerciseId,missionId});
+ }
+ await browserAcceptance({assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');
