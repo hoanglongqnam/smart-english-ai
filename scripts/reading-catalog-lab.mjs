@@ -1,14 +1,15 @@
-// Install DDL and synthetic rubric fixture only inside a disposable rollback.
+// Exercise the migrated schema; all synthetic rubric fixtures roll back.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {assembleReadingCatalogEntry} from '../src/modules/studios/reading-catalog.mjs';
-const ddl=readFileSync(new URL('../supabase/drafts/reading_catalog.sql',import.meta.url),'utf8');
 export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewer,publicationId,source,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));assert.ok(!process.env.VERCEL);
  const rollback=new Error('intentional reading catalog rollback');
  const [beforeRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  await assert.rejects(admin.begin(async tx=>{
-  await tx.unsafe(ddl);
+  const [installed]=await tx`select to_regclass('private.reading_rubrics') is not null as rubric,
+   to_regprocedure('private.reading_catalog_entry(uuid,uuid,uuid)') is not null as gateway,
+   (select count(*)::int from private.reading_rubrics) as initial_rubrics`;
+  assert.deepEqual(installed,{rubric:true,gateway:true,initial_rubrics:0});
   if(!beforeRole.can_set)await tx.unsafe('grant smart_english_learning_gateway to current_user with set true');
   const asLearning=(fn,scope=tx)=>scope.savepoint(async q=>{
    await q.unsafe('set local role smart_english_learning_gateway');
@@ -32,12 +33,14 @@ export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewe
   };
   const literal=await createExercise('literal','Where should you turn left?',['At the park','At the museum']);
   const vocab=await createExercise('vocab','What does “straight” mean in this direction?',['Without turning','Backwards']);
+  const inference=await createExercise('inference','What will you probably do after going straight?',['Turn left at the park','Turn right at the museum']);
   await deny(q=>entry(q,literal),'55000');
   const rubric=(q,e,reviewerId,dimension,intent)=>q`insert into private.reading_rubrics(exercise_id,reviewer_id,dimension,criterion,recall_intent)
     values(${e},${reviewerId},${dimension},'Use the passage meaning; internal rubric only.',${intent})`;
   await assert.rejects(tx.savepoint(q=>rubric(q,literal,author.id,'literal','none')),e=>e.code==='42501');
   await assert.rejects(tx.savepoint(q=>rubric(q,vocab,reviewer.id,'vocabulary_context','single-vocabulary')),e=>e.code==='55000');
   await rubric(tx,literal,reviewer.id,'literal','none');
+  await rubric(tx,inference,reviewer.id,'inference','none');
   const [{id:word}]=await tx`insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
     values('straight','thẳng','adverb','A1','Go straight.','Synthetic original','approved',${author.id},${reviewer.id},'Synthetic review') returning id`;
   await tx`insert into private.exercise_vocabulary_mappings(exercise_id,entry_id,entry_version,reviewer_id,review_note)
@@ -58,14 +61,18 @@ export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewe
   await deny(q=>entry(q,literal),'55000');
   await tx`update private.vocabulary_entries set review_status='retired' where id=${word}`;
   await deny(q=>entry(q,vocab),'55000');
-  // Withdrawal of the actual publication, not an invented boolean clearance.
+  // Independent unmapped reading exercise remains available before withdrawal.
+  const independent=assembleReadingCatalogEntry(await asLearning(q=>entry(q,inference)));
+  assert.equal(independent.activity.recallTarget,null);
+  // Withdrawal must fail on a previously available entry, not on an already retired target.
   await tx`update private.content_sources set rights_status='rejected' where id=${source}`;
-  await deny(q=>entry(q,vocab),'55000');
+  await deny(q=>entry(q,inference),'55000');
   throw rollback;
  }),e=>e===rollback);
- const [after]=await admin`select to_regclass('private.reading_rubrics') is null as schema_rolled_back,
+ const [after]=await admin`select to_regclass('private.reading_rubrics') is not null as schema_installed,
+  (select count(*)::int from private.reading_rubrics) as remaining_rubrics,
   pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set,
   exists(select 1 from public.content_active_publications where revision_id=${publicationId}) as publication_restored`;
- assert.deepEqual(after,{schema_rolled_back:true,can_set:beforeRole.can_set,publication_restored:true});
- console.log('Reading Studio 07A2 catalog lab: actual reviewed publication and rubric, canonical mapping, restricted actor/session, immutable metadata, mapping conflict, retirement, withdrawal and rollback PASS');
+ assert.deepEqual(after,{schema_installed:true,remaining_rubrics:0,can_set:beforeRole.can_set,publication_restored:true});
+ console.log('Reading Studio 07A3 migrated catalog lab: actual reviewed publication and rubric, canonical mapping, restricted actor/session, immutable metadata, mapping conflict, retirement, withdrawal and rollback PASS');
 }

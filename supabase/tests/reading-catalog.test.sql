@@ -1,0 +1,18 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(12);
+select has_table('private','reading_rubrics','reviewed rubric metadata installed');
+select ok((select relrowsecurity from pg_class where oid='private.reading_rubrics'::regclass),'rubric RLS enabled');
+select ok(not has_table_privilege('authenticated','private.reading_rubrics','SELECT'),'no browser rubric access');
+select ok(not has_table_privilege('service_role','private.reading_rubrics','INSERT'),'no service role rubric insert');
+select ok(not has_table_privilege('smart_english_learning_gateway','private.reading_rubrics','INSERT'),'learning gateway cannot forge review');
+select ok(not has_table_privilege('smart_english_studio_gateway','private.reading_rubrics','UPDATE'),'studio cannot edit reviewed rubric directly');
+select ok(not has_function_privilege('anon','private.reading_catalog_entry(uuid,uuid,uuid)','EXECUTE'),'anonymous catalog denied');
+select ok(not has_function_privilege('authenticated','private.reading_catalog_entry(uuid,uuid,uuid)','EXECUTE'),'browser catalog denied');
+select ok(not has_function_privilege('service_role','private.reading_catalog_entry(uuid,uuid,uuid)','EXECUTE'),'service role catalog denied');
+select ok(not has_function_privilege('smart_english_studio_gateway','private.reading_catalog_entry(uuid,uuid,uuid)','EXECUTE'),'studio role isolated');
+select ok(has_function_privilege('smart_english_learning_gateway','private.reading_catalog_entry(uuid,uuid,uuid)','EXECUTE'),'restricted server catalog allowed');
+select ok((select prosecdef and proconfig @> array['search_path=pg_catalog'] from pg_proc where oid='private.reading_catalog_entry(uuid,uuid,uuid)'::regprocedure),'catalog gateway fixed search path');
+select * from finish();
+rollback;
