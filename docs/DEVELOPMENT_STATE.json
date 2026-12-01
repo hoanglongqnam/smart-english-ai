@@ -114,33 +114,47 @@
       "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
       "ciRunId": 46553992558,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.identity-contract",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.recall-policy",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.mapping-ledger",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.gateway-integration",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.acceptance",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "shared-engine.identity-contract",
+    "id": "07A.reading-vocabulary",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
     {
-      "id": "shared-engine.recall-policy",
-      "scope": "Versioned shared ts-fsrs policy and explicit legacy state reconciliation, no silent conversion."
-    },
-    {
-      "id": "shared-engine.mapping-ledger",
-      "scope": "Reviewed vocabulary mapping and typed source ledger migration plan, preserving historical events."
-    },
-    {
-      "id": "shared-engine.gateway-integration",
-      "scope": "Trusted actor/session and atomic recall/reward adapters for Garden and Mission."
-    },
-    {
-      "id": "shared-engine.acceptance",
-      "scope": "Synthetic migration/replay, concurrency, rollback, real Auth and browser regression; independent review."
-    },
-    {
-      "id": "07A.reading-vocabulary",
-      "scope": "Reviewed original reading/vocabulary activities and skill-specific rubrics using shared engine.",
+      "id": "07A.integration-review",
+      "scope": "Reviewed reading/vocabulary source binding, server catalog assembly, existing scorer and evidence/FSRS boundary; integrated lab acceptance before 07B.",
       "manualGate": true
     },
     {
