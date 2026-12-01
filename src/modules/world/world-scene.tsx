@@ -3,6 +3,8 @@ import {Canvas, useThree} from '@react-three/fiber';
 import {useEffect} from 'react';
 import type {WorldLocation} from './world-contract.mjs';
 import {worldCamera,type WorldInteraction} from './world-interaction.mjs';
+import WorldFrameProbe from './world-frame-probe';
+import {MAX_RENDER_DPR,type FrameReport} from './world-performance.mjs';
 
 function CameraPreset({interaction}:{interaction:WorldInteraction}){
  const camera=useThree(s=>s.camera),invalidate=useThree(s=>s.invalidate);
@@ -21,10 +23,10 @@ function ContextGuard({onLost}:{onLost:()=>void}) {
  return null;
 }
 
-export default function WorldScene({locations,currentId,interaction,onLost}:{locations:WorldLocation[];currentId:string;interaction:WorldInteraction;onLost:()=>void}) {
- return <div aria-hidden="true" data-world-renderer="3d" style={{height:320,width:'100%',background:'#dceef1'}}>
-  <Canvas camera={{position:[9,10,12],fov:40}} frameloop="demand" dpr={[1,1.5]}>
-   <ContextGuard onLost={onLost}/><CameraPreset interaction={interaction}/>
+export default function WorldScene({locations,currentId,interaction,onLost,measuring,onMeasured}:{locations:WorldLocation[];currentId:string;interaction:WorldInteraction;onLost:()=>void;measuring:boolean;onMeasured:(result:FrameReport|null)=>void}) {
+ return <div aria-hidden="true" data-world-renderer="3d" style={{height:'clamp(200px, 45vw, 320px)',width:'100%',background:'#dceef1'}}>
+  <Canvas camera={{position:[9,10,12],fov:40}} frameloop="demand" dpr={[1,MAX_RENDER_DPR]}>
+   <ContextGuard onLost={onLost}/><CameraPreset interaction={interaction}/>{measuring&&<WorldFrameProbe onResult={onMeasured}/>}
    <color attach="background" args={['#d9edf0']}/>
    <ambientLight intensity={1.5}/><directionalLight position={[4,10,4]} intensity={2}/>
    <mesh rotation={[-Math.PI/2,0,0]}><planeGeometry args={[16,16]}/><meshStandardMaterial color="#d8c69a"/></mesh>

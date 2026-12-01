@@ -35,3 +35,6 @@ Exact integrated 06B CI 46471117545 at ec58b2dbcc43dd70cc41e1d84baf0e6ec5e6e751 
 
 ### 06D candidate repair 1
 CI 46539324671 failed in database job before the integrated browser run: duplicate lexical declaration `const form` in browserAcceptance. Rename only the mission-specific locator to `missionForm`, preserving all existing assertions and gates. Contracts/app passed on the failed SHA; full exact-head CI must rerun. No integration checkpoint or other branch changes.
+
+## 06E stacked mobile performance candidate
+Exact 06D candidate CI 46541583996 at 228a0b38ac3f1fd1fc462f5e9e7559128c56b52a attempt 1 PASS 4/4, 138 contracts/212 pgTAP. New DPR cap, responsive scene height, finite optional frame pacing diagnostic and mobile-emulated browser regression; see 06E-MOBILE-PERFORMANCE.md. Physical phone, production bundle, representative LCP/INP/CLS and integrated checkpoint remain HOLD. No checkpoint advance until PC2 integrates prior candidates in order. No garden or homepage changes.
