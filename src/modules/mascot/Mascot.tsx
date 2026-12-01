@@ -122,7 +122,7 @@ export default function Mascot(){
   return <>
     <div ref={root} className={[styles.widget,minimized?styles.mini:''].join(' ')}
       style={position?{left:position.x,top:position.y,right:'auto',bottom:'auto'}:undefined}>
-      {!open&&!minimized&&<div className={styles.bubble}><strong>Hi! Let's practise.</strong><span>Luyện hội thoại cùng robot nhé!</span></div>}
+      {!open&&!minimized&&<div className={styles.bubble}><strong>Hi! Let&apos;s practise.</strong><span>Luyện hội thoại cùng robot nhé!</span></div>}
       <button id="mascot-launcher" ref={launcher} className={styles.launcher} type="button"
         aria-label={open?'Đóng hội thoại mẫu':'Mở hội thoại mẫu; dùng phím mũi tên để di chuyển robot'}
         aria-controls="mascot-dialogue" aria-expanded={open}
