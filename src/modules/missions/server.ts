@@ -17,6 +17,7 @@ function db(){
  const local=process.env.LEARNING_DB_LOCAL_TEST==='1'&&!process.env.VERCEL&&['127.0.0.1','localhost'].includes(url.hostname);
  return connection??=postgres(raw,{ssl:local?false:{rejectUnauthorized:true},prepare:false,max:2,connect_timeout:5,idle_timeout:10});
 }
+export {db as learningDatabase};
 async function actor(){if(!learningEnabled())throw new Error('LEARNING_DISABLED');return verifiedActor()}
 export type MissionSummary={id:string;title:string;version:number;stepCount:number;sessionId:string|null;stepIndex:number;completed:boolean};
 export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null};

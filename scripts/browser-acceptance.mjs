@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1'};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -388,6 +388,45 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await s.waitForURL(origin+'/login');
   await studentBrowser.ctx.close();
   console.log('Chromium authenticated Studio draft/review/publish/withdraw and Mission 2D resume/completion/logout PASS; same mission form, 3D submit, context loss, 2D resume and exact evidence/reward PASS');
+  stage='shared Garden browser fixture';
+  for(let n=1;n<=5;n++){
+   await admin`insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
+    values(${'browser-garden-'+stamp+'-'+n},${'Browser meaning '+n},'noun','A1','Synthetic sentence.','Local browser only','approved',${author.id},${reviewer.id},'Synthetic review')`;
+  }
+  const pilot=await login(sharedGardenStudent),gp=pilot.page;
+  const dialog=gp.locator('dialog[open]');
+  await dialog.waitFor();
+  await dialog.getByRole('button',{name:'Tưới cây ngay 💧',exact:true}).click();
+  await dialog.getByText('CHỌN Ý NGHĨA ĐÚNG',{exact:true}).waitFor();
+  const [{id:dayId,shared}]=await admin`select id,shared_recall as shared from private.vocabulary_sessions where user_id=${sharedGardenStudent.id}`;
+  assert.equal(shared,true);
+  const questions=await admin`select position,prompt,choices,correct_choice from private.vocabulary_session_items where day_id=${dayId} order by position`;
+  assert.equal(questions.length,5);
+  for(const q of questions){
+   stage='shared Garden answer '+q.position;
+   await dialog.getByRole('heading',{name:q.prompt,exact:true}).waitFor();
+   await dialog.getByRole('button',{name:q.choices[q.correct_choice-1],exact:true}).click();
+   await dialog.getByRole('heading',{name:'Chính xác!',exact:true}).waitFor();
+   if(q.position===1){
+    await gp.reload();await dialog.waitFor();
+    await dialog.getByRole('heading',{name:questions[1].prompt,exact:true}).waitFor();
+   }else{
+    await dialog.getByRole('button',{name:q.position===5?'Xem kết quả':'Câu tiếp theo',exact:true}).click();
+   }
+  }
+  await dialog.getByRole('heading',{name:'5/5 đúng!',exact:true}).waitFor();
+  await dialog.getByRole('button',{name:'Tiếp tục học nhé!',exact:true}).click();
+  await gp.reload();
+  await gp.getByRole('heading',{name:'Cây 1 ngày',exact:true}).waitFor();
+  const [gardenCounts]=await admin`select
+   (select count(*)::int from private.garden_recall_sources where day_id=${dayId}) as bindings,
+   (select count(*)::int from private.recall_review_events where learner_id=${sharedGardenStudent.id}) as reviews,
+   (select count(*)::int from private.fsrs_review_logs where user_id=${sharedGardenStudent.id}) as legacy,
+   (select coalesce(sum(amount),0)::int from private.reward_ledger where user_id=${sharedGardenStudent.id} and reward_kind='garden_growth') as growth`;
+  assert.deepEqual(gardenCounts,{bindings:5,reviews:5,legacy:0,growth:1});
+  await gp.getByRole('button',{name:'Đăng xuất'}).click();await gp.waitForURL(origin+'/login');
+  await pilot.ctx.close();
+  console.log('Shared engine 05C1 browser: explicit local learner, existing Garden UI, five authoritative answers, reload/resume, canonical reviews, one growth and logout PASS');
  }catch(error){
   // Do not print browser cookies, credentials, request bodies or raw server logs.
   console.error('Browser acceptance failed at stage: '+stage);
