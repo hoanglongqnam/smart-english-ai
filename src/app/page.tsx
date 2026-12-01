@@ -3,6 +3,12 @@ import Link from 'next/link';
 import GrammarPreview from './grammar-preview';
 import Mascot from '@/modules/mascot/Mascot';
 import styles from './home.module.css';
+import {configured,userClient} from '@/infrastructure/supabase/server';
+import {logout} from './login/actions';
+import Garden from '@/modules/garden/Garden';
+import {loadGarden} from '@/modules/garden/actions';
+import {accountDisplayName} from '@/modules/home/account-display.mjs';
+export const dynamic='force-dynamic';
 
 const features=[
   {id:'grammar',title:'Ngữ pháp',description:'Khám phá cấu trúc câu, luyện tập theo chủ đề từ dễ đến khó.',tone:'violet',status:'Thử ngay',href:'#grammar-preview'},
@@ -19,15 +25,27 @@ function FeatureIcon({id}:{id:string}){
   return <span aria-hidden="true" className={`${styles.sprite} ${styles.featureIcon}`} data-icon={id}/>;
 }
 
-export default function Home(){
+export default async function Home(){
+  const account=await (async()=>{
+    if(!configured())return null;
+    try{
+      const client=await userClient();
+      const {data:{user},error}=await client.auth.getUser();
+      if(error||!user)return null;
+      const {data:profile}=await client.from('profiles').select('display_name').eq('user_id',user.id).maybeSingle();
+      return {id:user.id,name:accountDisplayName(profile?.display_name,user.user_metadata?.full_name,user.user_metadata?.name)};
+    }catch{return null;}
+  })();
+  const garden=account?await loadGarden():null;
   return <div id="sea-home" className={styles.home}>
     <a className={styles.skipLink} href="#home-content">Chuyển đến nội dung</a>
     <header className={styles.navbar}>
       <Link href="/" className={styles.logo}><span className={styles.logoIcon}><Cap/></span><span>Smart English <b>AI</b></span></Link>
       <nav className={styles.navLinks} aria-label="Điều hướng trang chủ"><a href="#home-content" className={styles.current} aria-current="page">Trang chủ</a><a href="#grammar-preview">Luyện tập</a><a href="#mascot-launcher"><span className={styles.navSparkle} aria-hidden="true">✧ </span>AI Tutor</a><a href="#arena"><span className={styles.navTrophy} aria-hidden="true">♛ </span>Bảng xếp hạng</a></nav>
-      <div className={styles.navActions}><Link className={styles.navLogin} href="/login">Đăng nhập</Link><a className={styles.navStart} href="#grammar-preview">Thử miễn phí <span aria-hidden="true">→</span></a></div>
+      <div className={styles.navActions}>{account?<details className={styles.accountMenu}><summary className={styles.navLogin} aria-label={'Tài khoản '+account.name}><span className={styles.accountAvatar} aria-hidden="true">{Array.from(account.name)[0]?.toUpperCase()}</span><span className={styles.accountName}>{account.name}</span><span aria-hidden="true">⌄</span></summary><div className={styles.accountPanel}><Link href="/today">Hành trình của tôi</Link><form action={logout}><button type="submit">Đăng xuất</button></form></div></details>:<Link className={styles.navLogin} href="/login">Đăng nhập</Link>}<a className={styles.navStart} href="#grammar-preview">Thử miễn phí <span aria-hidden="true">→</span></a></div>
     </header>
     <main id="home-content" className={styles.content}>
+      {account&&garden&&<Garden key={account.id} initial={garden} homeAccountId={account.id}/>} 
       <section className={styles.hero} aria-labelledby="home-heading">
         <div className={styles.sky} aria-hidden="true"><span/><span/><span/><span/></div>
         <div className={styles.decorLeft} aria-hidden="true"/><div className={styles.decorRight} aria-hidden="true"/>
@@ -65,6 +83,6 @@ export default function Home(){
         <a href="#grammar-preview">Thử ngay <span aria-hidden="true">→</span></a>
       </section>
     </main>
-    <footer className={styles.footer}><span>Smart English AI · English Quest</span><span>Foundation Preview · Tính năng học tập chính thức mở theo từng giai đoạn.</span><Link href="/login">Đăng nhập</Link></footer>
+    <footer className={styles.footer}><span>Smart English AI · English Quest</span><span>Foundation Preview · Tính năng học tập chính thức mở theo từng giai đoạn.</span>{account?<Link href="/today">Hành trình của tôi</Link>:<Link href="/login">Đăng nhập</Link>}</footer>
   </div>
 }

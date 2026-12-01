@@ -11,5 +11,5 @@ export async function GET(request:NextRequest){
  if(error) return response('/login?error=invalid');
  const {data:{user},error:authError}=await client.auth.getUser();
  if(authError||!user||!await provisionProfile(client,user.id)){await client.auth.signOut();return response('/login?error=profile');}
- return response('/today');
+ return response('/');
 }

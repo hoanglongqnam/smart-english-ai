@@ -713,6 +713,25 @@ export async function browserAcceptance({engagementConfigs,api,key,studioDb,lear
     values(${'browser-garden-'+stamp+'-'+n},${'Browser meaning '+n},'noun','A1','Synthetic sentence.','Local browser only','approved',${author.id},${reviewer.id},'Synthetic review')`;
   }
   const pilot=await login(sharedGardenStudent),gp=pilot.page;
+  stage='homepage account and daily garden';
+  await gp.goto(origin+'/');
+  const homeGarden=gp.locator('section[aria-label="Vườn từ vựng"]');
+  await homeGarden.waitFor();
+  await gp.locator('summary[aria-label^="Tài khoản "]').waitFor();
+  const homeDialog=homeGarden.locator('dialog[open]');
+  await homeDialog.getByRole('heading',{name:'Học 5 từ vựng hôm nay',exact:true}).waitFor();
+  await homeDialog.getByRole('button',{name:'Đóng, học sau',exact:true}).click();
+  await gp.reload();
+  await homeGarden.waitFor();
+  await gp.waitForFunction(()=>localStorage.length>0);
+  assert.equal(await homeGarden.locator('dialog[open]').count(),0);
+  assert.equal(await homeGarden.locator('details').getAttribute('open'),null);
+  await homeGarden.locator('summary').click();
+  await homeGarden.getByRole('heading',{name:'Cây tri thức của bạn'}).waitFor();
+  await homeGarden.getByRole('button',{name:'Tưới cây ngay 💧',exact:true}).click();
+  await homeDialog.getByRole('button',{name:'Đóng, học sau',exact:true}).click();
+  await homeGarden.locator('summary').click();
+  await gp.goto(origin+'/today');
   stage='reading studio other learner denial';
   assert.equal(await gp.getByRole('link',{name:'Reading Studio — xem trước',exact:true}).count(),0);
   const deniedReading=await gp.goto(origin+'/reading-lab');assert.equal(deniedReading?.status(),404);
