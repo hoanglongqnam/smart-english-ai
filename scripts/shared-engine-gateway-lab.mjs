@@ -8,17 +8,25 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));
  assert.ok(!process.env.VERCEL,'lab only');
  const rollback=new Error('intentional shared gateway rollback');
+ const [beforeRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  await assert.rejects(admin.begin(async tx=>{
   await tx.unsafe(ddl);
-  // SET LOCAL ROLE in a disposable owner transaction allows tests of the
-  // uncommitted candidate. This is a privilege test, not a new login test.
-  const asLearning=fn=>tx.savepoint(async q=>{
+  // Supabase's local database owner can grant this role to the existing
+  // restricted test login but is not necessarily allowed to SET ROLE itself.
+  // Grant SET only to the current local owner in this rollback-only transaction.
+  // No persistent role membership or migration ACL is changed.
+  if(!beforeRole.can_set)await tx.unsafe('grant smart_english_learning_gateway to current_user with set true');
+  const asLearning=(fn,scope=tx)=>scope.savepoint(async q=>{
    await q.unsafe('set local role smart_english_learning_gateway');
+   const [identity]=await q`select current_user::text as role`;
+   assert.equal(identity.role,'smart_english_learning_gateway');
    const result=await fn(q);
    await q.unsafe('reset role');
    return result;
   });
-  const denied=(fn,code)=>assert.rejects(asLearning(fn),e=>e.code===code);
+  // A failed role switch must never count as an expected authorization denial.
+  // Assert the actual query failure inside an inner savepoint after switching.
+  const denied=(fn,code,scope=tx)=>asLearning(q=>assert.rejects(q.savepoint(fn),e=>e.code===code),scope);
   const target=async(q,user=peer,authSession=user.session)=>recallTarget((await q`select private.shared_mission_recall_target(${user.id}::uuid,${authSession}::uuid,${peerSession}::uuid) as result`)[0].result);
   for(const role of ['anon','authenticated','service_role','smart_english_studio_gateway']){
    const [{allowed}]=await tx`select has_function_privilege(${role},'private.shared_mission_recall_target(uuid,uuid,uuid)','EXECUTE') as allowed`;
@@ -43,10 +51,7 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   const retired=new Error('retirement fixture rollback');
   await assert.rejects(tx.savepoint(async q=>{
    await q`update private.vocabulary_entries set review_status='retired' where id=${entryId}`;
-   await assert.rejects(q.savepoint(async r=>{
-    await r.unsafe('set local role smart_english_learning_gateway');
-    await target(r);
-   }),e=>e.code==='55000');
+   await denied(r=>target(r),'55000',q);
    throw retired;
   }),e=>e===retired);
   const k1=crypto.randomUUID(),r1='turn-left';
@@ -90,5 +95,7 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   (select count(*)::int from private.reward_ledger where user_id=${peer.id} and source_kind='mission_completion_v1') as rewards,
   exists(select 1 from private.user_roles where user_id=${peer.id} and role='student') as role_restored`;
  assert.deepEqual(after,{gateway_rolled_back:true,revision:0,attempts:0,rewards:0,role_restored:true});
+ const [afterRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
+ assert.deepEqual(afterRole,beforeRole,'temporary test role membership must roll back');
  console.log('Shared engine 04A draft: owned mapped target, retirement, restricted role, atomic mission ledger projection, conflict rollback, exact replay and revocation PASS');
 }
