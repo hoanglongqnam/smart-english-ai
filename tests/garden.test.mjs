@@ -23,3 +23,11 @@ test('daily session, server-owned rewards and spaced review are protected',()=>{
  assert.doesNotMatch(s,/insert into private\.vocabulary_entries/i);assert.match(s,/primary key\(user_id,source_kind,source_key,reward_kind\)/);
  assert.match(read('src/app/today/page.tsx'),/<Garden initial=\{garden\}/);
 });
+
+test('SQL function bodies retain complete dollar delimiters and committed migration matches draft',()=>{
+ const s=read('supabase/drafts/daily_vocabulary_garden.sql');
+ assert.doesNotMatch(s,/^(?:.* as \$|end \$;|\$;)$/m);
+ const functions=[...s.matchAll(/create function [^;]*? as \$\$[\s\S]*?\$\$;/gi)];
+ assert.equal(functions.length,15);
+ assert.equal(read('supabase/migrations/20261201000021_daily_vocabulary_garden.sql'),s);
+});

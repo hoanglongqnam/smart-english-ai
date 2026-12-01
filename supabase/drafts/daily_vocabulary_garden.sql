@@ -104,7 +104,7 @@ end $acl$;
 -- This is a candidate implementation, not a claim of upstream parity.
 create function private.fsrs_transition(p_s double precision,p_d double precision,p_elapsed integer,p_rating integer)
 returns table(stability double precision,difficulty double precision,interval_days integer)
-language plpgsql immutable security invoker set search_path=pg_catalog as $
+language plpgsql immutable security invoker set search_path=pg_catalog as $$
 declare w double precision[]:=array[0.212,1.2931,2.3065,8.2956,6.4133,0.8334,3.0194,0.001,1.8722,0.1666,0.796,1.4835,0.0614,0.2629,1.6483,0.6014,1.8729,0.5425,0.0912,0.0658,0.1542]::double precision[];
  r double precision; factor double precision; gain double precision;
 begin
@@ -133,10 +133,10 @@ begin
  difficulty:=greatest(1,least(10,difficulty));
  interval_days:=greatest(1,least(36500,round(stability)::integer));
  return next;
-end $;
+end $$;
 -- Called only by verified server-owned vocabulary session scoring. The caller holds the per-user lock.
 create function private.fsrs_record_review(p_user uuid,p_word uuid,p_session uuid,p_position smallint,p_day date,p_rating integer)
-returns void language plpgsql security invoker set search_path=pg_catalog as $
+returns void language plpgsql security invoker set search_path=pg_catalog as $$
 declare old private.fsrs_cards%rowtype; next_state record;
 begin
  if exists(select 1 from private.fsrs_review_logs where user_id=p_user and source_session=p_session and source_position=p_position) then return;end if;
@@ -147,14 +147,14 @@ begin
  insert into private.fsrs_cards(user_id,word_id,due_on,stability,difficulty,reviews,last_review_on)
  values(p_user,p_word,p_day+next_state.interval_days,next_state.stability,next_state.difficulty,1,p_day)
  on conflict(user_id,word_id) do update set due_on=excluded.due_on,stability=excluded.stability,difficulty=excluded.difficulty,reviews=fsrs_cards.reviews+1,last_review_on=excluded.last_review_on;
-end $;
+end $$;
 -- Central idempotent reward write. No user-facing RPC accepts an arbitrary amount.
 create function private.reward_grant(p_user uuid,p_source text,p_key text,p_kind text,p_amount integer)
-returns void language sql security invoker set search_path=pg_catalog as $
+returns void language sql security invoker set search_path=pg_catalog as $$
  insert into private.reward_ledger(user_id,source_kind,source_key,reward_kind,amount)
  values(p_user,p_source,p_key,p_kind,p_amount)
  on conflict(user_id,source_kind,source_key,reward_kind) do nothing
-$;
+$$;
 revoke all on function private.fsrs_transition(double precision,double precision,integer,integer),private.fsrs_record_review(uuid,uuid,uuid,smallint,date,integer),private.reward_grant(uuid,text,text,text,integer) from public,anon,authenticated,service_role;
 
 -- Only these narrow, non-exposed-schema operations elevate privileges.
@@ -193,7 +193,7 @@ create function garden_api.status() returns jsonb language plpgsql security defi
 declare u uuid:=garden_api.actor();d date:=garden_api.local_day();
 begin return garden_api.snapshot(u,d);end $$;
 create function private.vocabulary_pick(u uuid,d date,cap smallint,p_limit integer) returns uuid[]
-language plpgsql stable security invoker set search_path=pg_catalog as $
+language plpgsql stable security invoker set search_path=pg_catalog as $$
 declare chosen_ids uuid[];
 begin
  if p_limit is null or p_limit not between 1 and 50 then raise exception 'invalid vocabulary limit' using errcode='22023';end if;
@@ -210,7 +210,7 @@ begin
   order by priority,c.due_on nulls last,l.ordinal,w.id limit p_limit
  ) q;
  return coalesce(chosen_ids,array[]::uuid[]);
-end $;
+end $$;
 revoke all on function private.vocabulary_pick(uuid,date,smallint,integer) from public,anon,authenticated,service_role;
 create function garden_api.start(p_level text) returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
 declare u uuid:=garden_api.actor();d date:=garden_api.local_day();sid uuid; cap smallint;
