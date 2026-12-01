@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import type {PlacementAnswer,PlacementQuestion,PlacementResult,PlacementSubmission} from '@/modules/placement/preview.mjs';
 import {submitPlacement} from './actions';
+import {readPlacementClock} from './placement-clock';
 
 const labels={easy:'Dễ',medium:'Trung bình',hard:'Khó'};
 const groups={foundation:'Lớp nền tảng',core:'Lớp củng cố',advanced:'Lớp nâng cao'};
@@ -55,24 +56,24 @@ export default function PlacementQuiz({questions,version,duration}:{questions:Pl
  },[record,seal,total]);
  useEffect(()=>{
   if(!started||finished)return;
-  const tick=()=>{const left=Math.max(0,deadline.current-performance.now());setRemaining(left);if(left===0)expire();};
+  const tick=()=>{const left=Math.max(0,deadline.current-readPlacementClock());setRemaining(left);if(left===0)expire();};
   const timer=window.setInterval(tick,200);
   return ()=>window.clearInterval(timer);
  },[started,finished,expire]);
  function start(){
-  const now=performance.now();startTime.current=now;questionStart.current=now;deadline.current=now+duration;setStarted(true);focusHeading();
+  const now=readPlacementClock();startTime.current=now;questionStart.current=now;deadline.current=now+duration;setStarted(true);focusHeading();
  }
  function reset(){
   answers.current=[];index.current=0;selected.current=null;sealed.current=null;setPosition(0);setChoice(null);setRemaining(duration);setFinished(false);setStarted(false);setResult(null);setError('');focusHeading();
  }
  function choose(value:number){
-  if(sealed.current)return;
-  if(performance.now()>=deadline.current){expire();return;}
+  if(sealed.current||index.current!==position)return;
+  if(readPlacementClock()>=deadline.current){expire();return;}
   selected.current=value;setChoice(value);
  }
  function advance(skip:boolean){
-  if(sealed.current)return;
-  const now=performance.now();
+  if(sealed.current||index.current!==position)return;
+  const now=readPlacementClock();
   if(now>=deadline.current){expire();return;}
   if(!skip&&selected.current===null)return;
   record(now,skip?null:selected.current);
