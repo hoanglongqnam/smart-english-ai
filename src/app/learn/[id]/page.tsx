@@ -8,6 +8,8 @@ import Link from 'next/link';
 import {randomUUID} from 'node:crypto';
 import {learningEnabled,missionState,learningError,validId,type MissionState} from '@/modules/missions/server';
 import {answerAction} from '../actions';
+import WorldLab from '@/modules/world/world-lab';
+import {missionWorldEnabled} from '@/modules/world/mission-world-policy.mjs';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 export default async function Mission({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{status?:string}>}){
@@ -21,7 +23,7 @@ export default async function Mission({params,searchParams}:{params:Promise<{id:
  {status&&<p className="notice" role="alert">Chưa ghi nhận yêu cầu mới. Tiến độ hiện tại đã được tải lại.</p>}
  {state.lastCorrect!==null&&<p role="status" className="notice">{state.lastCorrect?'Câu trước: chính xác.':'Câu trước: chưa chính xác. Cần luyện tập thêm.'}</p>}
  {state.completed?<section className="tile"><h2>Hoàn thành nhiệm vụ!</h2><p>Đã ghi nhận tiến độ và 1 điểm tham gia. Kết quả này không xác định trình độ CEFR.</p></section>:
- state.exercise&&<section><div className="tile"><h2>{state.exercise.taskKind==='reading-comprehension'?'Đọc đoạn văn':'Đọc tình huống'}</h2><p className="studio-passage">{state.passage}</p>{state.exercise.taskKind&&<p className="eyebrow">{TASK_KINDS[state.exercise.taskKind].label}</p>}<h2>{state.exercise.prompt}</h2>
+ state.exercise&&<section>{missionWorldEnabled(process.env)&&<WorldLab missionPreview/>}<div className="tile"><h2>{state.exercise.taskKind==='reading-comprehension'?'Đọc đoạn văn':'Đọc tình huống'}</h2><p className="studio-passage">{state.passage}</p>{state.exercise.taskKind&&<p className="eyebrow">{TASK_KINDS[state.exercise.taskKind].label}</p>}<h2>{state.exercise.prompt}</h2>
  <form action={answerAction}>
  <input type="hidden" name="sessionId" value={id}/><input type="hidden" name="expectedRevision" value={state.revision}/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
  {state.exercise.type==='cloze-choice'?<ClozeChoiceResponse key={state.exercise.id+':'+state.revision} exercise={state.exercise}/>:state.exercise.type==='multi-blank'?<MultiBlankResponse key={state.exercise.id+':'+state.revision} exercise={state.exercise}/>:isStructured(state.exercise.type)?<StructuredResponse key={state.exercise.id+':'+state.revision} exercise={state.exercise}/>:<>{state.exercise.type==='single-choice'?<fieldset><legend>Chọn một đáp án</legend>{state.exercise.options.map(o=><label className="choice" key={o.id}><input type="radio" name="response" value={o.id} required/>{o.label}</label>)}</fieldset>:

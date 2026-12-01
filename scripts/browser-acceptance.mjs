@@ -15,7 +15,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  const child=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port','3001'],{
   env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',NEXT_TELEMETRY_DISABLED:'1'},
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1'},
   stdio:'ignore',detached:true
  });
  let chrome;
@@ -28,7 +28,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    await delay(1000);
   }
   assert.ok(ready,'Next dev ready');
-  chrome=await chromium.launch({headless:true,...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
+  chrome=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
   const context=()=>chrome.newContext({viewport:{width:390,height:844}});
   async function login(user){
    const ctx=await context(),page=await ctx.newPage();page.setDefaultTimeout(30000);
@@ -318,19 +318,48 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   const sessionUrl=s.url(),sessionId=sessionUrl.split('/').at(-1);
   await s.getByRole('heading',{name:'Which way at the park?',exact:true}).waitFor();
   assert.ok(!(await s.content()).includes('correctOptionId'));
+  stage='student mission presentation equivalence';
+  const preview=s.locator('[data-world-purpose="mission-preview"]');
+  await preview.getByRole('heading',{name:'Khám phá ở chế độ 2D'}).waitFor();
+  assert.equal(await preview.getByRole('button',{name:'Trò chuyện',exact:true}).count(),0);
+  const missionForm=s.locator('form:has(input[name="expectedRevision"])');
+  const progress=s.getByRole('progressbar',{name:'Tiến độ nhiệm vụ'});
+  const snapshot=async()=>({session:await missionForm.locator('input[name="sessionId"]').inputValue(),revision:await missionForm.locator('input[name="expectedRevision"]').inputValue(),key:await missionForm.locator('input[name="idempotencyKey"]').inputValue(),progress:await progress.getAttribute('value'),prompt:await s.getByRole('heading',{name:'Which way at the park?',exact:true}).innerText()});
+  const initial=await snapshot();
+  assert.equal(await missionForm.count(),1);
   await s.getByRole('radio',{name:'Left',exact:true}).check();
+  await preview.getByRole('button',{name:'Thử chế độ 3D'}).click();
+  const canvas=preview.locator('[data-world-renderer="3d"] canvas');
+  await canvas.waitFor({state:'visible',timeout:30000});
+  assert.deepEqual(await snapshot(),initial);
+  assert.equal(await s.getByRole('radio',{name:'Left',exact:true}).isChecked(),true);
+  await preview.getByRole('button',{name:'Lantern street / Phố đèn lồng'}).click();
+  await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await preview.getByText(/3D bị gián đoạn/).waitFor();
+  assert.equal(await canvas.count(),0);
+  assert.deepEqual(await snapshot(),initial);
+  assert.equal(await s.getByRole('radio',{name:'Left',exact:true}).isChecked(),true);
+  const [beforeAttempt]=await admin`select count(*)::int as attempts from private.exercise_attempts where session_id=${sessionId}`;
+  assert.equal(beforeAttempt.attempts,0);
+  await preview.getByRole('button',{name:'Thử chế độ 3D'}).click();
+  await canvas.waitFor({state:'visible',timeout:30000});
+  assert.deepEqual(await snapshot(),initial);
   await s.getByRole('button',{name:'Gửi câu trả lời'}).click();
   await s.getByRole('heading',{name:'Write the first direction.',exact:true}).waitFor();
   await s.getByText('Câu trước: chính xác.',{exact:true}).waitFor();
   await s.reload();
   await s.getByRole('heading',{name:'Write the first direction.',exact:true}).waitFor();
+  await preview.getByRole('heading',{name:'Khám phá ở chế độ 2D'}).waitFor();
   assert.ok(!(await s.content()).includes('acceptedAnswers'));
+  const [after3D]=await admin`select count(*)::int as attempts from private.exercise_attempts where session_id=${sessionId}`;
+  assert.equal(after3D.attempts,1);
   await s.getByLabel('Câu trả lời',{exact:true}).fill('Go straight.');
   await s.getByRole('button',{name:'Gửi câu trả lời'}).click();
   await s.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
   await s.reload();await s.getByRole('heading',{name:'Hoàn thành nhiệm vụ!',exact:true}).waitFor();
   const [counts]=await admin`select (select count(*)::int from private.exercise_attempts where session_id=${sessionId}) as attempts,(select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sessionId}) as evidence,(select count(*)::int from private.mission_rewards where session_id=${sessionId}) as rewards`;
   assert.deepEqual(counts,{attempts:2,evidence:2,rewards:1});
+  assert.equal(await preview.count(),0,'completed mission has no preview');
   stage='logout';
   await s.goto(origin+'/today');
   await s.getByRole('button',{name:'Đăng xuất'}).click();
@@ -338,7 +367,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await s.goto(sessionUrl);
   await s.waitForURL(origin+'/login');
   await studentBrowser.ctx.close();
-  console.log('Chromium authenticated Studio draft/review/publish/withdraw and Mission 2D resume/completion/logout PASS');
+  console.log('Chromium authenticated Studio draft/review/publish/withdraw and Mission 2D resume/completion/logout PASS; same mission form, 3D submit, context loss, 2D resume and exact evidence/reward PASS');
  }catch(error){
   // Do not print browser cookies, credentials, request bodies or raw server logs.
   console.error('Browser acceptance failed at stage: '+stage);
