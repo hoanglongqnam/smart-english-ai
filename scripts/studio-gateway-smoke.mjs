@@ -6,6 +6,7 @@ import postgres from 'postgres';
 import {browserAcceptance} from './browser-acceptance.mjs';
 import {sharedEngineSchemaLab} from './shared-engine-schema-lab.mjs';
 import {sharedEngineGatewayLab} from './shared-engine-gateway-lab.mjs';
+import {sharedEngineConcurrencyLab} from './shared-engine-concurrency-lab.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
 import {createRecallReviewService,FSRS_TARGET} from '../src/modules/mastery/recall-review-contract.mjs';
@@ -214,6 +215,14 @@ try{
  const browserStudent=await account('browser-student');
  await admin`insert into private.user_roles(user_id,role) values(${browserStudent.id},'student')`;
  await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin});
+
+ // Keep committed synthetic fixtures separate from all earlier regression probes.
+ const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');
+ await sharedEngineConcurrencyLab(admin,{dbUrl,learningUrl,author,reviewer,gardenUser:sharedGardenStudent,raceUser:sharedRaceStudent,firstId,secondId,mission,stamp,verify:async user=>{
+  const checked=await req('/auth/v1/user',{token:user.token});
+  if(checked.status!==200||checked.data.id!==user.id||checked.data.is_anonymous!==false)return null;
+  return {userId:user.id,sessionId:user.session,isAnonymous:false};
+ }});
 
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
  assert.deepEqual(await reviewService(learning)(request),repeated[0]);
