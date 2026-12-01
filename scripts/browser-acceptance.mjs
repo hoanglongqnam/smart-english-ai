@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,LISTENING_MISSION_LAB_OBJECTIVE:listeningObjective,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission,WRITING_MISSION_LAB_OBJECTIVE:writingObjective,ENABLE_SPEAKING_STUDIO_LAB:'1',SPEAKING_STUDIO_LAB_LEARNER:student.id,ENABLE_COMPANION_LAB:'1',COMPANION_LAB_LEARNER:student.id,COMPANION_GATEWAY_MODE:'fixture',WRITING_FEEDBACK_MODE:'fixture',PRONUNCIATION_LAB_MODE:'fixture'};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,LISTENING_MISSION_LAB_OBJECTIVE:listeningObjective,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id,ENABLE_WRITING_MISSION_LAB:'1',WRITING_MISSION_LAB_LEARNER:writingStudent.id,WRITING_MISSION_LAB_MISSION:writingMission,WRITING_MISSION_LAB_OBJECTIVE:writingObjective,ENABLE_SPEAKING_STUDIO_LAB:'1',SPEAKING_STUDIO_LAB_LEARNER:student.id,ENABLE_COMPANION_LAB:'1',COMPANION_LAB_LEARNER:student.id,COMPANION_GATEWAY_MODE:'fixture',WRITING_FEEDBACK_MODE:'fixture',PRONUNCIATION_LAB_MODE:'fixture',ENABLE_ROLEPLAY_LAB:'1',ROLEPLAY_GATEWAY_MODE:'fixture'};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -67,6 +67,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   assert.equal((await p.goto(origin+'/writing-studio'))?.status(),404);
   assert.equal((await p.goto(origin+'/speaking-studio'))?.status(),404);
   assert.equal((await p.goto(origin+'/companion'))?.status(),404);
+  assert.equal((await p.goto(origin+'/roleplay'))?.status(),404);
   await p.goto(origin+'/studio');
   const title='Browser original '+stamp,code='browser-'+stamp;
   await p.getByLabel('Mã nội dung').fill(code);
@@ -533,6 +534,29 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await rp.getByRole('link',{name:'Về hành trình hôm nay',exact:true}).click();
   await rp.waitForURL(origin+'/today');
   console.log('Companion: authenticated progressive reviewed hints, local draft, example and no learning writes PASS');
+  stage='Roleplay guided dialogue';
+  await rp.getByRole('link',{name:'AI Roleplay — hội thoại tình huống',exact:true}).click();
+  await rp.waitForURL(origin+'/roleplay');
+  const library=rp.getByRole('region',{name:'Tại thư viện',exact:true});
+  await library.getByRole('button',{name:'Gợi ý tiếng Việt',exact:true}).click();
+  await library.getByRole('status').waitFor();
+  await library.getByRole('textbox').fill('Could you show me the English books?');
+  await library.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+  await library.getByText('Our books are on the second shelf. When would you like to return your book?',{exact:true}).waitFor();
+  await library.getByRole('textbox').fill('Next Friday, please.');
+  await library.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+  await library.getByText('The borrowing period is two weeks. Do you have another question?',{exact:true}).waitFor();
+  await library.getByRole('textbox').fill('Thanks for your help!');
+  await library.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+  await library.getByRole('heading',{name:'Hoàn thành lượt hội thoại!',exact:true}).waitFor();
+  await library.getByText('3/3 lượt luyện tập',{exact:true}).waitFor();
+  await library.getByRole('button',{name:'Luyện lại từ đầu',exact:true}).click();
+  await library.getByText('0/3 lượt luyện tập',{exact:true}).waitFor();
+  assert.equal(await library.getByText('Could you show me the English books?',{exact:true}).count(),0);
+  assert.deepEqual(await listeningCounts(),beforeListening);
+  await rp.getByRole('link',{name:'Về hành trình hôm nay',exact:true}).click();
+  await rp.waitForURL(origin+'/today');
+  console.log('Roleplay: authenticated multi-turn fixture, free text, hints, reset and no assessment writes PASS');
   stage='reading studio preview';
   assert.equal(await rp.getByRole('link',{name:'Vocabulary Studio — luyện từ',exact:true}).count(),0);
   assert.equal(await rp.goto(origin+'/vocabulary-studio').then(r=>r?.status()),404);
