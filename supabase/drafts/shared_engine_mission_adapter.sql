@@ -38,6 +38,7 @@ declare s private.mission_sessions%rowtype; a private.exercise_attempts%rowtype;
  prep jsonb; result jsonb;
 begin
  perform private.learning_assert_actor(p_actor,p_auth_session);
+ perform pg_advisory_xact_lock(hashtextextended(p_actor::text,9341));
  select * into s from private.mission_sessions where id=p_session and user_id=p_actor for update;
  if not found then raise exception 'session ownership required' using errcode='42501'; end if;
  prep:=private.learning_prepare(p_actor,p_auth_session,p_session,p_expected,p_key,p_response);

@@ -1,5 +1,10 @@
 -- Draft, local rehearsal only. Operator-provisioned shared sessions; no live start switch.
 alter table private.vocabulary_sessions add column shared_recall boolean not null default false;
+alter table private.vocabulary_session_items add column shared_entry_version integer,
+ add column shared_expected_revision integer,
+ add constraint shared_garden_item_pin check ((shared_entry_version is null and shared_expected_revision is null)
+ or (shared_entry_version is not null and shared_entry_version>0 and shared_expected_revision is not null and shared_expected_revision>=0)),
+ add constraint shared_garden_entry_version_fk foreign key(word_id,shared_entry_version) references private.vocabulary_entries(id,version);
 create table private.garden_recall_sources(
  day_id uuid not null,
  position smallint not null,
@@ -85,10 +90,11 @@ begin
   if p_position<>(select min(position) from private.vocabulary_session_items where day_id=s.id and chosen is null)
   then raise exception 'answer in sequence' using errcode='22023'; end if;
   select * into w from private.vocabulary_entries where id=i.word_id and review_status='approved' for share;
-  if not found or w.headword is distinct from i.prompt or w.meaning_vi is distinct from i.choices[i.correct_choice]
+  if not found or w.version is distinct from i.shared_entry_version or w.headword is distinct from i.prompt or w.meaning_vi is distinct from i.choices[i.correct_choice]
     or w.example_en is distinct from i.example_en then raise exception 'reviewed garden snapshot unavailable' using errcode='55000'; end if;
   select * into c from private.recall_cards where learner_id=p_actor and vocabulary_entry_id=w.id and vocabulary_entry_version=w.version for update;
   if not found then raise exception 'provisioned recall card required' using errcode='55000'; end if;
+  if c.revision is distinct from i.shared_expected_revision then raise exception 'garden recall changed; restart required' using errcode='55000'; end if;
   perform private.shared_recall_require_target(c.id);
   insert into private.garden_recall_sources(day_id,position,card_id,expected_revision,rating)
   values(s.id,i.position,c.id,c.revision,case when success then 3 else 1 end) returning * into b;

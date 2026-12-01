@@ -95,6 +95,7 @@ begin
     or d->>'dueAt' is null or d->>'lastReviewAt' is null
     or (d->>'dueAt')::timestamptz <= (d->>'lastReviewAt')::timestamptz
  then raise exception 'invalid recall write' using errcode='22023'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_actor::text,9341));
  select * into c from private.recall_cards where id=v_card_id and learner_id=p_actor for update;
  if not found then raise exception 'card ownership required' using errcode='42501'; end if;
  select receipt into old_receipt from private.recall_review_events where learner_id=p_actor and recall_review_events.card_id=v_card_id and recall_review_events.review_id=v_review_id;
