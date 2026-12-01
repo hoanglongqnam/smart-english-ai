@@ -345,7 +345,7 @@ export async function browserAcceptance({engagementConfigs,api,key,studioDb,lear
   await catalogFilter.getByRole('button',{name:'Lọc nhiệm vụ',exact:true}).click();
   await s.getByText('Không tìm thấy nhiệm vụ phù hợp.',{exact:true}).waitFor();
   await catalogFilter.getByLabel('Tìm nhiệm vụ',{exact:true}).fill('hoi an');
-  await catalogFilter.getByLabel('Trạng thái',{exact:true}).selectOption('new');
+  await catalogFilter.getByRole('combobox',{name:'Trạng thái',exact:true}).selectOption('new');
   await catalogFilter.getByRole('button',{name:'Lọc nhiệm vụ',exact:true}).click();
   await s.getByRole('heading',{name:missionTitle,exact:true}).waitFor();
   await s.locator('article').filter({has:s.getByRole('heading',{name:missionTitle,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();

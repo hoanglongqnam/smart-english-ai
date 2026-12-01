@@ -17,7 +17,7 @@ export default async function Learn({searchParams}:{searchParams:Promise<{status
  {status&&<p role="alert" className="notice">Không thể bắt đầu nhiệm vụ. Hãy thử lại.</p>}
  <section className="tile" aria-label="Tìm và lọc nhiệm vụ"><form action="/learn" method="get">
  <label>Tìm nhiệm vụ<input type="search" name="q" defaultValue={catalog.query} maxLength={80} placeholder="Tên bài học"/></label>
- <label>Trạng thái<select name="filter" defaultValue={catalog.filter}><option value="all">Tất cả ({catalog.counts.all})</option><option value="new">Chưa bắt đầu ({catalog.counts.new})</option><option value="active">Đang học ({catalog.counts.active})</option><option value="completed">Hoàn thành ({catalog.counts.completed})</option></select></label>
+ <label htmlFor="mission-status-filter">Trạng thái</label><select id="mission-status-filter" name="filter" defaultValue={catalog.filter}><option value="all">Tất cả ({catalog.counts.all})</option><option value="new">Chưa bắt đầu ({catalog.counts.new})</option><option value="active">Đang học ({catalog.counts.active})</option><option value="completed">Hoàn thành ({catalog.counts.completed})</option></select>
  <button type="submit">Lọc nhiệm vụ</button> <Link href="/learn">Xóa bộ lọc</Link>
  </form><p role="status">Hiển thị {catalog.visible.length}/{catalog.counts.all} nhiệm vụ</p></section>
  {items.length===0?<p>Chưa có nhiệm vụ được phát hành.</p>:catalog.visible.length===0?<p>Không tìm thấy nhiệm vụ phù hợp.</p>:null}
