@@ -40,7 +40,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    await delay(1000);
   }
   assert.ok(ready,'Next production server ready');
-  chrome=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
+  chrome=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{channel:'chromium'})});
   const context=()=>chrome.newContext({viewport:{width:390,height:844}});
   async function login(user){
    const ctx=await context(),page=await ctx.newPage();page.setDefaultTimeout(30000);
@@ -472,8 +472,19 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   const uploads=[];
   const captureRequest=request=>{if(['POST','PUT','PATCH'].includes(request.method()))uploads.push(request.url())};
   rp.on('request',captureRequest);
+  const mediaCapability=await rp.evaluate(async()=>({secure:isSecureContext,media:typeof navigator.mediaDevices?.getUserMedia==='function',recorder:typeof MediaRecorder==='function',permission:await navigator.permissions.query({name:'microphone'}).then(p=>p.state).catch(()=>'unknown')}));
+  console.log('Speaking browser capabilities: '+JSON.stringify(mediaCapability));
+  assert.ok(mediaCapability.secure&&mediaCapability.media&&mediaCapability.recorder,'secure microphone and recorder available');
   await shadow.getByRole('button',{name:'Bắt đầu ghi âm',exact:true}).click();
-  await shadow.getByText('Đang ghi âm…',{exact:true}).waitFor();
+  const recordingStatus=shadow.getByText('Đang ghi âm…',{exact:true});
+  const recordingError=shadow.getByRole('alert');
+  try{
+   await recordingStatus.or(recordingError).waitFor();
+   assert.equal(await recordingStatus.count(),1,'microphone recording started; '+(await recordingError.allTextContents()).join(' '));
+  }catch(error){
+   console.error('Speaking recording status: '+JSON.stringify({status:await shadow.getByRole('status').allTextContents(),error:await recordingError.allTextContents()}));
+   throw error;
+  }
   await rp.waitForTimeout(800);
   await shadow.getByRole('button',{name:'Dừng ghi âm',exact:true}).click();
   const recording=shadow.getByLabel('Bản ghi của em',{exact:true});

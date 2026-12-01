@@ -61,9 +61,11 @@ export default function Recorder({task}:{task:SpeakingTask}){
    };
    active.onerror=()=>{if(run===generation.current){discard();setError('Ghi âm bị gián đoạn. Hãy thử lại.');}};
    active.start();setPhase('recording');timer.current=setTimeout(stop,limitMs);
-  }catch{
+  }catch(cause){
    if(run!==generation.current)return;
-   discard();setError('Không thể mở microphone. Kiểm tra quyền microphone hoặc luyện nói không ghi âm.');
+   discard();
+   const name=cause instanceof DOMException?cause.name:'';
+   setError(name==='NotAllowedError'?'Microphone chưa được cấp quyền. Em vẫn có thể luyện nói không ghi âm.':name==='NotFoundError'?'Không tìm thấy microphone. Em vẫn có thể luyện nói không ghi âm.':name==='NotReadableError'?'Microphone đang không khả dụng. Hãy thử lại.':'Không thể ghi âm trên trình duyệt này. Em vẫn có thể luyện nói không ghi âm.');
   }
  }
  return <section className="tile" aria-labelledby={task.id}>
