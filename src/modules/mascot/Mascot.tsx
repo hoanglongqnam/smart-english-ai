@@ -1,7 +1,7 @@
 'use client';
 
-import {useEffect,useRef,useState,type FormEvent,type KeyboardEvent,type MouseEvent,type PointerEvent} from 'react';
-import MascotModel from './MascotModel';
+import {useEffect,useRef,useState,useSyncExternalStore,type FormEvent,type KeyboardEvent,type MouseEvent,type PointerEvent} from 'react';
+import MascotModel,{MascotFallback} from './MascotModel';
 import {clampPosition,isDrag,nextPractice,topics,type Point,type Topic} from './dialogue.mjs';
 import styles from './mascot.module.css';
 
@@ -9,8 +9,17 @@ type Message = {id:number;sender:'guide'|'learner';text:string};
 type Drag = {id:number;startX:number;startY:number;left:number;top:number;moved:boolean};
 const firstMessage=(topic:Topic):Message=>({id:0,sender:'guide',text:topics[topic].turns[0].question});
 const topicKeys:Topic[]=['hobbies','school','directions'];
+const compactQuery='(max-width: 900px)';
+function subscribeCompact(callback:()=>void){
+  const media=window.matchMedia(compactQuery);
+  media.addEventListener('change',callback);
+  return ()=>media.removeEventListener('change',callback);
+}
+const getCompact=()=>window.matchMedia(compactQuery).matches;
+const getServerCompact=()=>false;
 
 export default function Mascot(){
+  const compact=useSyncExternalStore(subscribeCompact,getCompact,getServerCompact);
   const [position,setPosition]=useState<Point|null>(null);
   const [open,setOpen]=useState(false);
   const [minimized,setMinimized]=useState(false);
@@ -57,14 +66,14 @@ export default function Mascot(){
     stopSpeech();setOpen(false);launcher.current?.focus();
   }
   function onPointerDown(event:PointerEvent<HTMLButtonElement>){
-    if(event.button!==0||!event.isPrimary||!root.current)return;
+    if(compact||event.button!==0||!event.isPrimary||!root.current)return;
     const rect=root.current.getBoundingClientRect();
     suppressClick.current=false;
     drag.current={id:event.pointerId,startX:event.clientX,startY:event.clientY,left:rect.left,top:rect.top,moved:false};
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function onPointerMove(event:PointerEvent<HTMLButtonElement>){
-    const d=drag.current;if(!d||d.id!==event.pointerId)return;
+    const d=drag.current;if(compact||!d||d.id!==event.pointerId)return;
     const dx=event.clientX-d.startX,dy=event.clientY-d.startY;
     if(!d.moved&&!isDrag(dx,dy))return;
     d.moved=true;suppressClick.current=true;
@@ -76,14 +85,14 @@ export default function Mascot(){
     if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
   }
   function toggle(event:MouseEvent<HTMLButtonElement>){
-    if(event.detail!==0&&suppressClick.current){suppressClick.current=false;return;}
+    if(!compact&&event.detail!==0&&suppressClick.current){suppressClick.current=false;return;}
     suppressClick.current=false;
     if(open)close();else setOpen(true);
   }
   function keyboardMove(event:KeyboardEvent<HTMLButtonElement>){
     const offsets:Record<string,[number,number]>={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]};
     const delta=offsets[event.key];
-    if(!delta||!root.current)return;
+    if(compact||!delta||!root.current)return;
     event.preventDefault();
     const r=root.current.getBoundingClientRect();setPosition(bounded(r.left+delta[0],r.top+delta[1]));
   }
@@ -120,18 +129,17 @@ export default function Mascot(){
     window.speechSynthesis.speak(speech);
   }
   return <>
-    <div ref={root} className={[styles.widget,minimized?styles.mini:''].join(' ')}
-      style={position?{left:position.x,top:position.y,right:'auto',bottom:'auto'}:undefined}>
-      {!open&&!minimized&&<div className={styles.bubble}><strong>Hi! Let&apos;s practise.</strong><span>Luyện hội thoại cùng robot nhé!</span></div>}
+    <div ref={root} className={[styles.widget,!compact&&minimized?styles.mini:''].join(' ')}
+      style={position&&!compact?{left:position.x,top:position.y,right:'auto',bottom:'auto'}:undefined}>
+      {!open&&!minimized&&!compact&&<div className={styles.bubble}><strong>Hi! Let&apos;s practise.</strong><span>Luyện hội thoại cùng robot nhé!</span></div>}
       <button id="mascot-launcher" ref={launcher} className={styles.launcher} type="button"
-        aria-label={open?'Đóng hội thoại mẫu':'Mở hội thoại mẫu; dùng phím mũi tên để di chuyển robot'}
+        aria-label={open?'Đóng hội thoại mẫu':compact?'Mở hội thoại mẫu':'Mở hội thoại mẫu; dùng phím mũi tên để di chuyển robot'}
         aria-controls="mascot-dialogue" aria-expanded={open}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}
         onLostPointerCapture={()=>{drag.current=null;}} onClick={toggle} onKeyDown={keyboardMove}>
-        {minimized?<span className={styles.miniMark} aria-hidden="true">✦</span>:<MascotModel/>}
-        <span className={styles.name}>{minimized?'Robot':'AI Companion'}</span>
+        {compact?<><span className={styles.mobileModel} aria-hidden="true"><MascotFallback/></span><span className={styles.mobileCopy}><strong>English Companion</strong><small>{open?'Thu gọn khung hội thoại':'Luyện hội thoại mẫu cùng robot'}</small></span><span className={styles.mobileArrow} aria-hidden="true">{open?'−':'→'}</span></>:<>{minimized?<span className={styles.miniMark} aria-hidden="true">✦</span>:<MascotModel/>}<span className={styles.name}>{minimized?'Robot':'AI Companion'}</span></>}
       </button>
-      <button className={styles.sizeButton} type="button" aria-label={minimized?'Mở rộng robot':'Thu nhỏ robot'} onClick={minimize}>{minimized?'+':'−'}</button>
+      {!compact&&<button className={styles.sizeButton} type="button" aria-label={minimized?'Mở rộng robot':'Thu nhỏ robot'} onClick={minimize}>{minimized?'+':'−'}</button>}
     </div>
     {open&&<section id="mascot-dialogue" className={styles.panel} aria-labelledby="mascot-dialogue-title" onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();close();}}}>
       <div className={styles.panelTop}>

@@ -40,9 +40,9 @@ export default function GrammarPreview(){
     <div className={styles.previewTop}>
       <div className={styles.previewTitle}>
         <span className={styles.targetIcon} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 9-9M17 3h4v4" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-        <div><strong>Luyện tập ngữ pháp</strong><span>Bài tập mẫu · Không chấm điểm thật</span></div>
+        <div><strong>Luyện tập ngữ pháp</strong><span>Trải nghiệm mẫu · Không lưu điểm</span></div>
       </div>
-      <span className={styles.counter}>Bài mẫu · {Math.min(position+1,total)}/{total}</span>
+      <span className={styles.counter} aria-label={`Câu ${Math.min(position+1,total)} trên ${total}`}>{Math.min(position+1,total)}/{total}</span>
     </div>
     <div className={styles.progressTrack} role="progressbar" aria-label="Tiến độ bài mẫu" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}>
       <span className={styles.progressFill} style={{width:`${answered/total*100}%`}}/>
