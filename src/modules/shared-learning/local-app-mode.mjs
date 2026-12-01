@@ -36,3 +36,9 @@ export function readingAssessmentLabConfig(env){
  const exerciseId=env?.READING_ASSESSMENT_LAB_EXERCISE,missionId=env?.READING_ASSESSMENT_LAB_MISSION;
  return learnerId&&typeof exerciseId==='string'&&uuid.test(exerciseId)&&typeof missionId==='string'&&uuid.test(missionId)?Object.freeze({learnerId,exerciseId,missionId}):null;
 }
+
+// Vocabulary Studio is another presentation of the SAME canonical Garden session.
+// It cannot select a different learner or enable legacy reviews independently.
+export function vocabularyStudioLabLearner(env){
+ return env?.ENABLE_VOCABULARY_STUDIO_LAB==='1'?sharedGardenLabLearner(env):null;
+}
