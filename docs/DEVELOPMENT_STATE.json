@@ -144,19 +144,20 @@
       "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
       "ciRunId": 46572226917,
       "gate": "PASS_LAB"
+    },
+    {
+      "id": "07A.reading-vocabulary",
+      "sha": "8949610328bed04463f9528597cfbce57013d70d",
+      "ciRunId": 46593994635,
+      "gate": "PASS_LAB"
     }
   ],
   "active": {
-    "id": "07A.reading-vocabulary",
+    "id": "07A.integration-review",
     "status": "candidate",
     "fixes": 0
   },
   "queue": [
-    {
-      "id": "07A.integration-review",
-      "scope": "Reviewed reading/vocabulary source binding, server catalog assembly, existing scorer and evidence/FSRS boundary; integrated lab acceptance before 07B.",
-      "manualGate": true
-    },
     {
       "id": "07B.listening",
       "scope": "Authorized original audio and accessible transcript, independent vs supported evidence; no external AI provider required."

@@ -9,6 +9,7 @@ import {sharedEngineGatewayLab} from './shared-engine-gateway-lab.mjs';
 import {sharedEngineConcurrencyLab} from './shared-engine-concurrency-lab.mjs';
 import {sharedEngineAcceptance} from './shared-engine-acceptance.mjs';
 import {readingCatalogLab} from './reading-catalog-lab.mjs';
+import {readingStudioAcceptance} from './reading-studio-acceptance.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
 import {createRecallReviewService,FSRS_TARGET} from '../src/modules/mastery/recall-review-contract.mjs';
@@ -268,8 +269,11 @@ try{
  }});
 
  await sharedEngineAcceptance(admin,{dbUrl,browserLearner:sharedBrowserStudent,gardenLearner:sharedGardenStudent,raceLearner:sharedRaceStudent});
+ const readingScope={dbUrl,learner:assessmentStudent,objective,publicationId:revisionId,previewId:readingId,activities:[{key:'literal',exerciseId:assessmentId,missionId:assessmentMission},...assessmentVariants],contextWord};
+ await readingStudioAcceptance(admin,readingScope);
 
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
+ await readingStudioAcceptance(admin,{...readingScope,withdrawn:true});
  assert.deepEqual(await reviewService(learning)(request),repeated[0]);
  await assert.rejects(reviewService(learning,()=>current.dueAt)(rollbackRequest),conflict);
  // Revocation between prepare and commit must block the write and safe reads.
