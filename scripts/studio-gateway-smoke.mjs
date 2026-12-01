@@ -212,9 +212,9 @@ try{
  const preparedBeforeWithdrawal=await prepare({userId:peer.id,sessionId:peer.session},pending);
  assert.equal(preparedBeforeWithdrawal.exerciseId,firstId);
  console.log('Learning integration: two exercise types, 8 start/attempt retries, revision race, evidence and reward PASS');
- const browserStudent=await account('browser-student');
- await admin`insert into private.user_roles(user_id,role) values(${browserStudent.id},'student')`;
- await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin});
+ const browserStudent=await account('browser-student'),sharedBrowserStudent=await account('shared-browser-garden');
+ await admin`insert into private.user_roles(user_id,role) values(${browserStudent.id},'student'),(${sharedBrowserStudent.id},'student')`;
+ await browserAcceptance({api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');
