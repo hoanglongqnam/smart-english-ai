@@ -21,8 +21,7 @@ jobs:
           persist-credentials: false
       - name: Generate and verify original Listening lab audio
         run: |
-          if ! command -v espeak-ng >/dev/null && ! command -v espeak >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          bash scripts/install-audio-ci-deps.sh
           bash scripts/generate-listening-audio.sh
       - name: Check integration script syntax
         run: find scripts -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
@@ -36,8 +35,7 @@ jobs:
           persist-credentials: false
       - name: Generate and verify original Listening lab audio
         run: |
-          if ! command -v espeak-ng >/dev/null && ! command -v espeak >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          bash scripts/install-audio-ci-deps.sh
           bash scripts/generate-listening-audio.sh
       - name: Install reviewed candidate dependencies
         run: |
@@ -85,8 +83,7 @@ jobs:
           persist-credentials: false
       - name: Generate and verify original Listening lab audio
         run: |
-          if ! command -v espeak-ng >/dev/null && ! command -v espeak >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          bash scripts/install-audio-ci-deps.sh
           bash scripts/generate-listening-audio.sh
       - run: |
           npm ci
@@ -162,6 +159,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Start isolated local stack
+        id: local_stack
         run: |
           npx --no-install supabase start --help
           npx --no-install supabase start > /tmp/supabase-start.log 2>&1 || { tail -n 60 /tmp/supabase-start.log; exit 1; }
@@ -185,7 +183,7 @@ jobs:
       - name: Integrated Studio, Learning gateways and authenticated Chromium
         run: node scripts/studio-gateway-smoke.mjs
       - name: Stop local stack
-        if: always()
+        if: always() && (steps.local_stack.outcome == 'success' || steps.local_stack.outcome == 'failure' || steps.local_stack.outcome == 'cancelled')
         run: npx --no-install supabase stop --help && npx --no-install supabase stop
   release-gate:
     needs: [contracts,app,database]

@@ -290,11 +290,11 @@ try{
  // Original challenge exercises use existing reviewed publication and canonical Mission persistence.
  const engagementConfigs=[];
  for(const challenge of [
-  {key:'arena',title:'Arena — Nhiệm vụ giao tiếp',items:[['Choose a polite request for help.',['Can you help me, please?','Help yesterday.','I am help.'],0],['Choose a reply to Thank you.',['I am twelve.','You are welcome.','Turn right.'],1]]},
-  {key:'mini-game',title:'Mini Game — Nhiệm vụ từ vựng',items:[['Which place has buses?',['Bus station','Library','Kitchen'],0],['Which phrase means trước bữa sáng?',['After school','Before breakfast','At night'],1]]}
+  {key:'arena',title:'Arena — Nhiệm vụ giao tiếp',body:'A classmate needs help in the school library. Read the short dialogue and choose a polite request or reply.',items:[['Choose a polite request for help.',['Can you help me, please?','Help yesterday.','I am help.'],0],['Choose a reply to Thank you.',['I am twelve.','You are welcome.','Turn right.'],1]]},
+  {key:'mini-game',title:'Mini Game — Nhiệm vụ từ vựng',body:'Read signs for a bus station and phrases about a daily routine. Select the word or phrase matching the meaning.',items:[['Which place has buses?',['Bus station','Library','Kitchen'],0],['Which phrase means trước bữa sáng?',['After school','Before breakfast','At night'],1]]}
  ]){
   const [{id:objectiveId}]=await admin`insert into private.learning_objectives(unit_id,code,skill,target_cefr,statement) values(${unit},${'engage-'+challenge.key},'reading','A1','Recognize meaning in short written scenarios.') returning id`;
-  const {revisionId:publication}=await call(author,{action:'submit',itemCode:'engage-'+challenge.key+'-'+stamp,version:1,sourceId:source,objectiveId,title:challenge.title,body:'Read the situation and select the most suitable response.'});
+  const {revisionId:publication}=await call(author,{action:'submit',itemCode:'engage-'+challenge.key+'-'+stamp,version:1,sourceId:source,objectiveId,title:challenge.title,body:challenge.body});
   await call(reviewer,{action:'review',revisionId:publication,dimension:'pedagogy',decision:'approve',note:'Synthetic lab only'});
   await call(reviewer,{action:'review',revisionId:publication,dimension:'rights',decision:'approve',note:'Original synthetic lab only'});
   await call(reviewer,{action:'publish',revisionId:publication});
