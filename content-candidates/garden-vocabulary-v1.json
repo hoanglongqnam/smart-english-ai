@@ -1,0 +1,726 @@
+{
+  "status": "draft",
+  "levelNote": "CEFR tags are provisional teaching estimates, not official English Vocabulary Profile assignments or proficiency certification. Requires independent linguistic/pedagogical and rights review before approved use.",
+  "words": [
+    {
+      "headword": "apple",
+      "meaning_vi": "quả táo",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "I have an apple.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "book",
+      "meaning_vi": "quyển sách",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "This is my book.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "cat",
+      "meaning_vi": "con mèo",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "The cat is small.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "door",
+      "meaning_vi": "cánh cửa",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "Open the door, please.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "water",
+      "meaning_vi": "nước",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "I drink water.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "chair",
+      "meaning_vi": "cái ghế",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "Sit on the chair.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "run",
+      "meaning_vi": "chạy",
+      "part_of_speech": "verb",
+      "cefr_code": "Pre-A1",
+      "example_en": "I can run.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "blue",
+      "meaning_vi": "màu xanh dương",
+      "part_of_speech": "adjective",
+      "cefr_code": "Pre-A1",
+      "example_en": "My bag is blue.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "mother",
+      "meaning_vi": "mẹ",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "My mother is kind.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "school",
+      "meaning_vi": "trường học",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "We go to school.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "five",
+      "meaning_vi": "số năm",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "Five is my favorite number.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "shoe",
+      "meaning_vi": "chiếc giày",
+      "part_of_speech": "noun",
+      "cefr_code": "Pre-A1",
+      "example_en": "This shoe is red.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "breakfast",
+      "meaning_vi": "bữa sáng",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "We have breakfast at seven.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "library",
+      "meaning_vi": "thư viện",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "I read in the library.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "garden",
+      "meaning_vi": "khu vườn",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "There are flowers in the garden.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "teacher",
+      "meaning_vi": "giáo viên",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "Our teacher is friendly.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "usually",
+      "meaning_vi": "thường xuyên",
+      "part_of_speech": "adverb",
+      "cefr_code": "A1",
+      "example_en": "I usually walk to school.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "borrow",
+      "meaning_vi": "mượn",
+      "part_of_speech": "verb",
+      "cefr_code": "A1",
+      "example_en": "Can I borrow your pen?",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "weather",
+      "meaning_vi": "thời tiết",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "The weather is sunny today.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "hungry",
+      "meaning_vi": "đói",
+      "part_of_speech": "adjective",
+      "cefr_code": "A1",
+      "example_en": "I am hungry after class.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "market",
+      "meaning_vi": "chợ",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "We buy fruit at the market.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "weekend",
+      "meaning_vi": "cuối tuần",
+      "part_of_speech": "noun",
+      "cefr_code": "A1",
+      "example_en": "I play football at the weekend.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "listen",
+      "meaning_vi": "lắng nghe",
+      "part_of_speech": "verb",
+      "cefr_code": "A1",
+      "example_en": "Listen to the story.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "clean",
+      "meaning_vi": "sạch",
+      "part_of_speech": "adjective",
+      "cefr_code": "A1",
+      "example_en": "My room is clean.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "journey",
+      "meaning_vi": "chuyến đi",
+      "part_of_speech": "noun",
+      "cefr_code": "A2",
+      "example_en": "The journey took two hours.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "invite",
+      "meaning_vi": "mời",
+      "part_of_speech": "verb",
+      "cefr_code": "A2",
+      "example_en": "I want to invite my friends.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "prepare",
+      "meaning_vi": "chuẩn bị",
+      "part_of_speech": "verb",
+      "cefr_code": "A2",
+      "example_en": "We prepare for the school festival.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "healthy",
+      "meaning_vi": "lành mạnh",
+      "part_of_speech": "adjective",
+      "cefr_code": "A2",
+      "example_en": "Walking is a healthy habit.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "direction",
+      "meaning_vi": "hướng đi",
+      "part_of_speech": "noun",
+      "cefr_code": "A2",
+      "example_en": "Which direction should we go?",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "improve",
+      "meaning_vi": "cải thiện",
+      "part_of_speech": "verb",
+      "cefr_code": "A2",
+      "example_en": "Practice helps me improve my English.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "recycle",
+      "meaning_vi": "tái chế",
+      "part_of_speech": "verb",
+      "cefr_code": "A2",
+      "example_en": "We recycle old paper.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "museum",
+      "meaning_vi": "bảo tàng",
+      "part_of_speech": "noun",
+      "cefr_code": "A2",
+      "example_en": "Our class visited a museum.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "arrive",
+      "meaning_vi": "đến nơi",
+      "part_of_speech": "verb",
+      "cefr_code": "A2",
+      "example_en": "The bus will arrive at noon.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "describe",
+      "meaning_vi": "miêu tả",
+      "part_of_speech": "verb",
+      "cefr_code": "A2",
+      "example_en": "Describe your favorite place.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "comfortable",
+      "meaning_vi": "thoải mái",
+      "part_of_speech": "adjective",
+      "cefr_code": "A2",
+      "example_en": "These shoes are comfortable.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "appointment",
+      "meaning_vi": "cuộc hẹn",
+      "part_of_speech": "noun",
+      "cefr_code": "A2",
+      "example_en": "I have an appointment with the dentist.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "achieve",
+      "meaning_vi": "đạt được",
+      "part_of_speech": "verb",
+      "cefr_code": "B1",
+      "example_en": "She worked hard to achieve her goal.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "responsible",
+      "meaning_vi": "có trách nhiệm",
+      "part_of_speech": "adjective",
+      "cefr_code": "B1",
+      "example_en": "He is responsible for the project.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "community",
+      "meaning_vi": "cộng đồng",
+      "part_of_speech": "noun",
+      "cefr_code": "B1",
+      "example_en": "Our community organized a clean-up day.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "recommend",
+      "meaning_vi": "đề xuất",
+      "part_of_speech": "verb",
+      "cefr_code": "B1",
+      "example_en": "I recommend this book to my classmates.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "opportunity",
+      "meaning_vi": "cơ hội",
+      "part_of_speech": "noun",
+      "cefr_code": "B1",
+      "example_en": "The club gives us an opportunity to learn.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "challenge",
+      "meaning_vi": "thử thách",
+      "part_of_speech": "noun",
+      "cefr_code": "B1",
+      "example_en": "Learning a language is a rewarding challenge.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "reduce",
+      "meaning_vi": "giảm bớt",
+      "part_of_speech": "verb",
+      "cefr_code": "B1",
+      "example_en": "We can reduce waste at school.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "independent",
+      "meaning_vi": "độc lập",
+      "part_of_speech": "adjective",
+      "cefr_code": "B1",
+      "example_en": "She became a more independent learner.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "experience",
+      "meaning_vi": "kinh nghiệm",
+      "part_of_speech": "noun",
+      "cefr_code": "B1",
+      "example_en": "The trip gave me useful experience.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "solution",
+      "meaning_vi": "giải pháp",
+      "part_of_speech": "noun",
+      "cefr_code": "B1",
+      "example_en": "We found a solution to the problem.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "encourage",
+      "meaning_vi": "khuyến khích",
+      "part_of_speech": "verb",
+      "cefr_code": "B1",
+      "example_en": "My friends encourage me to speak English.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "purpose",
+      "meaning_vi": "mục đích",
+      "part_of_speech": "noun",
+      "cefr_code": "B1",
+      "example_en": "What is the purpose of this activity?",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "evaluate",
+      "meaning_vi": "đánh giá",
+      "part_of_speech": "verb",
+      "cefr_code": "B2",
+      "example_en": "Students evaluate different ways to save energy.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "maintain",
+      "meaning_vi": "duy trì",
+      "part_of_speech": "verb",
+      "cefr_code": "B2",
+      "example_en": "It takes effort to maintain a good habit.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "significant",
+      "meaning_vi": "đáng kể",
+      "part_of_speech": "adjective",
+      "cefr_code": "B2",
+      "example_en": "The class made significant progress.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "perspective",
+      "meaning_vi": "góc nhìn",
+      "part_of_speech": "noun",
+      "cefr_code": "B2",
+      "example_en": "Try to understand another perspective.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "efficient",
+      "meaning_vi": "hiệu quả",
+      "part_of_speech": "adjective",
+      "cefr_code": "B2",
+      "example_en": "This method makes revision more efficient.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "consequence",
+      "meaning_vi": "hệ quả",
+      "part_of_speech": "noun",
+      "cefr_code": "B2",
+      "example_en": "Every decision has a consequence.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "adapt",
+      "meaning_vi": "thích nghi",
+      "part_of_speech": "verb",
+      "cefr_code": "B2",
+      "example_en": "We adapt our plan when conditions change.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "sustainable",
+      "meaning_vi": "bền vững",
+      "part_of_speech": "adjective",
+      "cefr_code": "B2",
+      "example_en": "The school promotes sustainable transport.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "evidence",
+      "meaning_vi": "bằng chứng",
+      "part_of_speech": "noun",
+      "cefr_code": "B2",
+      "example_en": "Use evidence to support your answer.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "collaborate",
+      "meaning_vi": "hợp tác",
+      "part_of_speech": "verb",
+      "cefr_code": "B2",
+      "example_en": "The teams collaborate on a science project.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "initiative",
+      "meaning_vi": "sáng kiến",
+      "part_of_speech": "noun",
+      "cefr_code": "B2",
+      "example_en": "The recycling initiative began last year.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "contribute",
+      "meaning_vi": "đóng góp",
+      "part_of_speech": "verb",
+      "cefr_code": "B2",
+      "example_en": "Everyone can contribute to the discussion.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "nuance",
+      "meaning_vi": "sắc thái tinh tế",
+      "part_of_speech": "noun",
+      "cefr_code": "C1",
+      "example_en": "A translation may miss a nuance of meaning.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "coherent",
+      "meaning_vi": "mạch lạc",
+      "part_of_speech": "adjective",
+      "cefr_code": "C1",
+      "example_en": "The essay presents a coherent argument.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "resilient",
+      "meaning_vi": "có khả năng phục hồi",
+      "part_of_speech": "adjective",
+      "cefr_code": "C1",
+      "example_en": "A resilient learner responds well to setbacks.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "mitigate",
+      "meaning_vi": "giảm thiểu",
+      "part_of_speech": "verb",
+      "cefr_code": "C1",
+      "example_en": "Better planning can mitigate the risks.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "substantiate",
+      "meaning_vi": "chứng minh bằng chứng cứ",
+      "part_of_speech": "verb",
+      "cefr_code": "C1",
+      "example_en": "Substantiate your claim with reliable data.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "discrepancy",
+      "meaning_vi": "sự sai lệch",
+      "part_of_speech": "noun",
+      "cefr_code": "C1",
+      "example_en": "The report explains the discrepancy in the results.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "meticulous",
+      "meaning_vi": "tỉ mỉ",
+      "part_of_speech": "adjective",
+      "cefr_code": "C1",
+      "example_en": "Her meticulous notes helped the whole team.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "ambiguous",
+      "meaning_vi": "mơ hồ",
+      "part_of_speech": "adjective",
+      "cefr_code": "C1",
+      "example_en": "The instruction was ambiguous.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "underpin",
+      "meaning_vi": "làm nền tảng cho",
+      "part_of_speech": "verb",
+      "cefr_code": "C1",
+      "example_en": "Clear principles underpin the new policy.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "feasible",
+      "meaning_vi": "khả thi",
+      "part_of_speech": "adjective",
+      "cefr_code": "C1",
+      "example_en": "The group proposed a feasible solution.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "scrutinize",
+      "meaning_vi": "xem xét kỹ lưỡng",
+      "part_of_speech": "verb",
+      "cefr_code": "C1",
+      "example_en": "Researchers scrutinize the available evidence.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    },
+    {
+      "headword": "proportionate",
+      "meaning_vi": "tương xứng",
+      "part_of_speech": "adjective",
+      "cefr_code": "C1",
+      "example_en": "The response should be proportionate to the problem.",
+      "source_label": "Original candidate — Smart English AI Garden v1",
+      "version": 1,
+      "review_status": "draft"
+    }
+  ]
+}

@@ -48,7 +48,7 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3000/ | grep -q 'Foundation'
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'English Quest'
           curl -fsS http://127.0.0.1:3000/login | grep -q 'chưa được mở'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/today)" = 307
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/studio)" = 404
@@ -80,12 +80,23 @@ jobs:
         run: |
           git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
+
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
       - name: Verify committed Studio gateway migration
         run: |
           git ls-files --error-unmatch supabase/migrations/20261130113923_studio_gateway.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' | wc -l)" -eq 1
           cmp supabase/drafts/studio_gateway.sql supabase/migrations/20261130113923_studio_gateway.sql
+      - name: Generate or verify Garden candidate migration
+        run: bash scripts/generate-garden-migration.sh
+      - name: Upload CLI-generated Garden migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-garden-migration
+          path: bootstrap-output/migrations/*_daily_vocabulary_garden.sql
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -132,9 +143,15 @@ jobs:
           cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
           test ! -e supabase/migrations/20261130105236_curriculum_core.sql
           test ! -e supabase/migrations/20261130110558_content_studio_core.sql
+
           git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
           test ! -e supabase/migrations/20261130111628_publication_lifecycle.sql
           git ls-files --error-unmatch supabase/migrations/20261130113923_studio_gateway.sql
           cmp supabase/drafts/studio_gateway.sql supabase/migrations/20261130113923_studio_gateway.sql
           echo 'Batch 01 candidate gate; phase acceptance and hosted migration require separate review.'
+          test "$(find supabase/migrations -maxdepth 1 -name '*_daily_vocabulary_garden.sql' | wc -l)" -eq 1
+          garden_migration=$(find supabase/migrations -maxdepth 1 -name '*_daily_vocabulary_garden.sql' -print -quit)
+          git ls-files --error-unmatch "$garden_migration"
+          cmp supabase/drafts/daily_vocabulary_garden.sql "$garden_migration"
+          echo 'Garden gate; hosted migration and publication require separate approval.'

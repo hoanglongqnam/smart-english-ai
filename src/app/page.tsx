@@ -1,4 +1,68 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import GrammarPreview from './grammar-preview';
+import styles from './home.module.css';
+
+const features=[
+  {id:'grammar',title:'Ngữ pháp',description:'Khám phá cấu trúc câu, luyện tập theo chủ đề từ dễ đến khó.',tone:'violet',status:'Thử ngay',href:'#grammar-preview'},
+  {id:'placement',title:'Kiểm tra trình độ',description:'Hiểu điểm xuất phát để xây dựng lộ trình phù hợp.',tone:'blue',status:'Đang phát triển'},
+  {id:'ai-tutor',title:'Gia sư AI',description:'Hỏi đáp, luyện giao tiếp và hiểu lý do đằng sau mỗi câu trả lời.',tone:'purple',status:'Đang phát triển'},
+  {id:'review',title:'Ôn tập lỗi sai',description:'Học từ những câu chưa đúng và củng cố kiến thức.',tone:'peach',status:'Đang phát triển'},
+  {id:'progress',title:'Tiến độ học tập',description:'Theo dõi mục tiêu và sự tiến bộ qua từng nhiệm vụ.',tone:'mint',status:'Đang phát triển'},
+  {id:'arena',title:'English Arena',description:'Khám phá các thử thách tiếng Anh với bạn bè.',tone:'pink',status:'Đang phát triển'},
+] as const;
+
+function Cap(){return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3 12 16 5l13 7-13 7L3 12Z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><path d="M9 16v7c4 4 10 4 14 0v-7M29 12v10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>}
+
+function FeatureIcon({id}:{id:string}){
+  return <span aria-hidden="true" className={`${styles.sprite} ${styles.featureIcon}`} data-icon={id}/>;
+}
+
 export default function Home(){
- return <main><p className="eyebrow">LEARN · EXPLORE · COMMUNICATE</p><h1>Tiếng Anh là một hành trình khám phá.</h1><p>Học theo nhiệm vụ, trình độ và mục tiêu phù hợp. Nền tảng đang được xây dựng mới cho học sinh THCS.</p><Link className="primary" href="/login">Vào khu vực học tập</Link><section className="tiles" aria-label="Định hướng sản phẩm"><article className="tile"><h2>Học theo năng lực</h2><p>CEFR và mục tiêu chương trình là hai chiều độc lập.</p></article><article className="tile"><h2>Hiểu và vận dụng</h2><p>Bằng chứng học tập giúp định hướng luyện tập.</p></article><article className="tile"><h2>Khám phá thế giới</h2><p>Nhiệm vụ 2D trước, trải nghiệm 3D sau khi nghiệm thu.</p></article></section><p className="notice">Phiên bản Foundation: chưa mở bài học, AI hay đăng ký công khai.</p></main>;
+  return <div id="sea-home" className={styles.home}>
+    <a className={styles.skipLink} href="#home-content">Chuyển đến nội dung</a>
+    <header className={styles.navbar}>
+      <Link href="/" className={styles.logo}><span className={styles.logoIcon}><Cap/></span><span>Smart English <b>AI</b></span></Link>
+      <nav className={styles.navLinks} aria-label="Điều hướng trang chủ"><a href="#home-content" className={styles.current}>Trang chủ</a><a href="#grammar-preview">Luyện tập</a><a href="#ai-tutor"><span className={styles.navSparkle} aria-hidden="true">✧ </span>AI Tutor</a><a href="#arena"><span className={styles.navTrophy} aria-hidden="true">♛ </span>Bảng xếp hạng</a></nav>
+      <div className={styles.navActions}><Link className={styles.navLogin} href="/login">Đăng nhập</Link><a className={styles.navStart} href="#grammar-preview">Thử miễn phí <span aria-hidden="true">→</span></a></div>
+    </header>
+    <main id="home-content" className={styles.content}>
+      <section className={styles.hero} aria-labelledby="home-heading">
+        <div className={styles.sky} aria-hidden="true"><span/><span/><span/><span/></div>
+        <div className={styles.decorLeft} aria-hidden="true"/><div className={styles.decorRight} aria-hidden="true"/>
+        <div className={styles.heroCopy}>
+          <h1 id="home-heading">Học ngữ pháp<br className={styles.desktopBreak}/> thú vị hơn.<span>Tự tin tiếng Anh<br className={styles.desktopBreak}/> mỗi ngày.</span></h1>
+          <p className={styles.subtitle}>Luyện tập theo trình độ, hiểu từng lỗi sai và theo dõi hành trình học tập. Tiến bộ mỗi ngày theo nhịp học của bạn.</p>
+          <div className={styles.actions}>
+            <a href="#grammar-preview" className={styles.primaryCta}><span aria-hidden="true">▶</span> Bắt đầu luyện tập <span aria-hidden="true">→</span></a>
+            <a href="#placement" className={styles.secondaryCta}><span aria-hidden="true">▥</span> Kiểm tra trình độ</a>
+          </div>
+          <p className={styles.heroNote}>Foundation Preview · Trải nghiệm mẫu, không cần tài khoản.</p>
+        </div>
+        <div className={styles.art}>
+          <Image src="/images/quest-student.avif" alt="" width={425} height={417} unoptimized loading="eager" fetchPriority="high" className={styles.heroImage}/>
+        </div>
+        <GrammarPreview/>
+      </section>
+      <section id="features" className={styles.features} aria-labelledby="features-heading">
+        <div className={styles.sectionHead}>
+          <h2 id="features-heading"><span aria-hidden="true">✦</span> Khám phá các tính năng học tập nổi bật <span aria-hidden="true">✦</span></h2>
+        </div>
+        <div className={styles.featureGrid}>
+          {features.map(feature=><article key={feature.id} id={feature.id} className={styles.featureCard} data-tone={feature.tone}>
+            <FeatureIcon id={feature.id}/>
+            <div className={styles.featureCopy}>
+              <h3>{feature.title}</h3><p>{feature.description}</p>
+              {'href' in feature?<a href={feature.href} className={styles.featureLink}>{feature.status}<span className={styles.cardArrow} aria-hidden="true">→</span></a>:<small className={styles.featureStatus}>{feature.status}</small>}
+            </div>
+          </article>)}
+        </div>
+      </section>
+      <section className={styles.ctaStrip} aria-label="Khám phá English Quest">
+        <div><p>YOUR NEXT QUEST</p><h2>Sẵn sàng cho hành trình của bạn?</h2><span>Bắt đầu bằng ba câu ngữ pháp mẫu.</span></div>
+        <a href="#grammar-preview">Thử ngay <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+    <footer className={styles.footer}><span>Smart English AI · English Quest</span><span>Foundation Preview · Tính năng học tập chính thức mở theo từng giai đoạn.</span><Link href="/login">Đăng nhập</Link></footer>
+  </div>
 }
