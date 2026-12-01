@@ -11,8 +11,8 @@ async function run(enabled){
  let browser;
  try{
   let ready=false;
-  for(let i=0;i<60;i++){if(server.exitCode!==null)throw Error('dev server exited');try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{}await delay(1000);}
-  assert.ok(ready,'dev server ready');
+  for(let i=0;i<60;i++){if(server.exitCode!==null||server.signalCode!==null)throw Error('World Lab server exited');try{if((await fetch(base+'/api/health')).ok){ready=true;break;}}catch{}await delay(1000);}
+  assert.ok(ready,'World Lab server ready');
   browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader'],...(process.env.SMART_ENGLISH_LAB_CHROMIUM?{executablePath:process.env.SMART_ENGLISH_LAB_CHROMIUM}:{})});
   const page=await browser.newPage();
   const scripts=[];page.on('request',request=>{if(request.url().includes('/_next/static/chunks/')&&request.url().includes('.js'))scripts.push(request.url());});
@@ -48,10 +48,15 @@ async function run(enabled){
   const bytes=await page.evaluate(async()=>{
    const entries=performance.getEntriesByType('resource').filter(e=>e.name.includes('/_next/static/chunks/')&&e.name.includes('.js'));
    const urls=[...new Set(entries.map(e=>e.name))];
-   return Object.fromEntries(await Promise.all(urls.map(async url=>[url,(await (await fetch(url)).arrayBuffer()).byteLength])));
+   return Object.fromEntries(await Promise.all(urls.map(async url=>{
+    const response=await fetch(url);
+    if(!response.ok)throw Error('Unable to measure a loaded JavaScript chunk');
+    return [url,(await response.arrayBuffer()).byteLength];
+   })));
   });
   const beforeUrls=new Set(scripts.slice(0,before3d));
   const added=Object.entries(bytes).filter(([url])=>!beforeUrls.has(url));
+  assert.ok(added.length>0&&added.every(([,size])=>Number.isSafeInteger(size)&&size>0),'complete decoded chunk byte measurement');
   const sceneBytes=added.reduce((sum,[,size])=>sum+size,0);
   assert.ok(sceneBytes>0,'lazy 3D code measurement');
   if(production)assert.ok(sceneBytes<=3_000_000,`production lazy 3D code bytes ${sceneBytes} exceed budget`);

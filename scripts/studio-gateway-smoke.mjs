@@ -12,7 +12,7 @@ import {fsrsProvider} from '../src/modules/mastery/fsrs-provider.mjs';
 // The database job installs pinned dependencies; run the real-provider tests there.
 execFileSync(process.execPath,['--test',fileURLToPath(new URL('./fsrs-provider.test.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,['--test',fileURLToPath(new URL('./batch02-integration.test.mjs',import.meta.url))],{stdio:'inherit'});
-execFileSync(process.execPath,[fileURLToPath(new URL('./world-lab-smoke.mjs',import.meta.url))],{stdio:'inherit',timeout:180000});
+// World Lab smoke runs once against the exact production build inside browserAcceptance.
 const cli=new URL('../node_modules/supabase/dist/supabase.js',import.meta.url);
 const st=JSON.parse(execFileSync(process.execPath,[fileURLToPath(cli),'status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const api=st.API_URL??st.api_url,key=st.PUBLISHABLE_KEY??st.ANON_KEY??st.publishable_key??st.anon_key;

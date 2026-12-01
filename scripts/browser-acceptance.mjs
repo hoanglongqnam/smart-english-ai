@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
 import {createServer} from 'node:net';
+import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
 export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin}){
@@ -20,6 +21,12 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
+ // Reuse this exact build for the World Lab byte budget and mobile smoke.
+ // No second build/workflow; no development bundle used as release-size evidence.
+ console.log('Running World Lab acceptance against the isolated production build');
+ execFileSync(process.execPath,[fileURLToPath(new URL('./world-lab-smoke.mjs',import.meta.url))],{
+  env:{...labEnv,WORLD_LAB_PRODUCTION:'1',ENABLE_MISSION_WORLD_LAB:'0'},stdio:'inherit',timeout:180000
+ });
  const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3001'],{
   env:labEnv,stdio:'ignore',detached:true
  });
