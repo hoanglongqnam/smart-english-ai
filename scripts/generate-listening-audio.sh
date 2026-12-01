@@ -26,3 +26,14 @@ duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wr
 awk -v d="$duration" 'BEGIN {exit !(d>=2 && d<=15)}'
 cp "$tmp/school-bus.ogg" public/listening-lab/school-bus.ogg
 printf 'Listening mission fixture: decoded successfully, %s seconds\n' "$duration"
+
+mkdir -p public/speaking-lab
+for task in shadowing roleplay; do
+ transcript=$(node --input-type=module -e "import {speakingTasks} from './src/modules/studios/speaking-practice.mjs'; process.stdout.write(speakingTasks.find(t=>t.id===process.argv[1]).model)" "$task")
+ "$voice" -v en-us -s 145 -w "$tmp/$task.wav" "$transcript"
+ ffmpeg -nostdin -v error -y -i "$tmp/$task.wav" -c:a libopus -b:a 32k "$tmp/$task.ogg"
+ ffmpeg -nostdin -v error -xerror -i "$tmp/$task.ogg" -f null -
+ duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$tmp/$task.ogg")
+ awk -v d="$duration" 'BEGIN {exit !(d>=1 && d<=15)}'
+ cp "$tmp/$task.ogg" "public/speaking-lab/$task.ogg"
+done

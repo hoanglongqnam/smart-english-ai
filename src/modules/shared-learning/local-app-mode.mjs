@@ -81,3 +81,7 @@ export function writingMissionLabConfig(env){
  const missionId=env?.WRITING_MISSION_LAB_MISSION;
  return learnerId&&typeof missionId==='string'&&uuid.test(missionId)?Object.freeze({learnerId,missionId}):null;
 }
+
+export function speakingStudioLabLearner(env){
+ return localLearningLabLearner(env,env?.ENABLE_SPEAKING_STUDIO_LAB,env?.SPEAKING_STUDIO_LAB_LEARNER);
+}

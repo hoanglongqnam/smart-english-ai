@@ -70,6 +70,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/vocabulary-studio)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/listening-studio)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/writing-studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/speaking-studio)" = 404
           curl -fsS http://127.0.0.1:3000/listening-lab/meeting.ogg -o /tmp/meeting-served.ogg
           cmp public/listening-lab/meeting.ogg /tmp/meeting-served.ogg
   database:
