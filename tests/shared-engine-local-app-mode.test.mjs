@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sharedGardenLabLearner,sharedMissionLabLearner,readingStudioLabConfig,readingAssessmentLabConfig} from '../src/modules/shared-learning/local-app-mode.mjs';
+import {sharedGardenLabLearner,sharedMissionLabLearner,readingStudioLabConfig,readingAssessmentLabConfig,vocabularyStudioLabLearner} from '../src/modules/shared-learning/local-app-mode.mjs';
 const id='11111111-2222-3333-4444-555555555555';
 const base={ENABLE_SHARED_GARDEN_LAB:'1',LEARNING_DB_LOCAL_TEST:'1',ENABLE_LEARNING:'1',SHARED_GARDEN_LAB_LEARNER:id,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:54321',LEARNING_DB_URL:'postgresql://smart_english_learning_login:synthetic@localhost:54322/postgres'};
 test('explicit local synthetic learner only',()=>assert.equal(sharedGardenLabLearner(base),id));
@@ -32,4 +32,11 @@ test('assessment requires independent exact learner, mission and exercise, no ho
  assert.equal(readingAssessmentLabConfig(base),null);
  assert.deepEqual(readingAssessmentLabConfig({...env,ENABLE_SHARED_GARDEN_LAB:'0'}),{learnerId:id,exerciseId:exercise,missionId:mission});
  for(const override of [{ENABLE_READING_ASSESSMENT_LAB:'0'},{VERCEL:'1'},{READING_ASSESSMENT_LAB_MISSION:'*'},{READING_ASSESSMENT_LAB_EXERCISE:undefined},{READING_ASSESSMENT_LAB_LEARNER:'*'},{LEARNING_DB_LOCAL_TEST:'0'},{NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co'}])assert.equal(readingAssessmentLabConfig({...env,...override}),null);
+});
+
+test('Vocabulary Studio requires separate opt-in for the exact shared Garden learner',()=>{
+ assert.equal(vocabularyStudioLabLearner(base),null);
+ const env={...base,ENABLE_VOCABULARY_STUDIO_LAB:'1'};
+ assert.equal(vocabularyStudioLabLearner(env),id);
+ for(const override of [{ENABLE_SHARED_GARDEN_LAB:'0'},{ENABLE_VOCABULARY_STUDIO_LAB:'0'},{VERCEL:'1'},{LEARNING_DB_LOCAL_TEST:'0'},{NEXT_PUBLIC_SUPABASE_URL:'https://example.supabase.co'},{SHARED_GARDEN_LAB_LEARNER:'*'},{LEARNING_DB_URL:'postgresql://postgres:synthetic@localhost:54322/postgres'}])assert.equal(vocabularyStudioLabLearner({...env,...override}),null);
 });

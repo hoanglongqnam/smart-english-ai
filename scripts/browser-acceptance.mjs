@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -391,6 +391,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   stage='reading studio preview without authentication';
   const guest=await context(),guestPage=await guest.newPage();
   await guestPage.goto(origin+'/reading-lab');await guestPage.waitForURL(origin+'/login');
+  await guestPage.goto(origin+'/vocabulary-studio');await guestPage.waitForURL(origin+'/login');
   await guest.close();
   stage='reading studio reviewed preview';
   // The earlier authoring/mission regression has its own readingId.
@@ -401,6 +402,9 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    (select count(*)::int from private.recall_cards where exercise_id=${previewReadingId}) as cards`)[0];
   assert.deepEqual(await previewCounts(),{attempts:0,cards:0});
   const rb=await login(student),rp=rb.page;
+  assert.equal(await rp.getByRole('link',{name:'Vocabulary Studio — luyện từ',exact:true}).count(),0);
+  assert.equal(await rp.goto(origin+'/vocabulary-studio').then(r=>r?.status()),404);
+  await rp.goto(origin+'/today');
   await rp.getByRole('link',{name:'Reading Studio — xem trước',exact:true}).click();
   await rp.waitForURL(origin+'/reading-lab');
   await rp.getByRole('heading',{name:'A walk to the park',exact:true}).waitFor();
@@ -483,6 +487,19 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
    if(q.position===1){
     await gp.reload();await dialog.waitFor();
     await dialog.getByRole('heading',{name:questions[1].prompt,exact:true}).waitFor();
+    stage='Vocabulary Studio resumes existing Garden session';
+    await dialog.getByRole('button',{name:'Đóng, học sau',exact:true}).click();
+    await gp.getByRole('link',{name:'Vocabulary Studio — luyện từ',exact:true}).click();
+    await gp.waitForURL(origin+'/vocabulary-studio');
+    await dialog.getByRole('heading',{name:questions[1].prompt,exact:true}).waitFor();
+    await gp.reload();
+    await dialog.getByRole('heading',{name:questions[1].prompt,exact:true}).waitFor();
+    const [same]=await admin`select
+     (select count(*)::int from private.vocabulary_sessions where user_id=${sharedGardenStudent.id}) as sessions,
+     (select count(*)::int from private.vocabulary_session_items where day_id=${dayId} and chosen is not null) as answered,
+     (select count(*)::int from private.recall_cards where learner_id=${sharedGardenStudent.id}) as cards,
+     (select count(*)::int from private.recall_review_events where learner_id=${sharedGardenStudent.id}) as reviews`;
+    assert.deepEqual(same,{sessions:1,answered:1,cards:5,reviews:1});
    }else{
     await dialog.getByRole('button',{name:q.position===5?'Xem kết quả':'Câu tiếp theo',exact:true}).click();
    }
@@ -491,12 +508,18 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await dialog.getByRole('button',{name:'Tiếp tục học nhé!',exact:true}).click();
   await gp.reload();
   await gp.getByRole('heading',{name:'Cây 1 ngày',exact:true}).waitFor();
+  assert.equal(await gp.getByRole('button',{name:'🌟 Đã tưới cây hôm nay',exact:true}).isDisabled(),true);
+  await gp.getByRole('link',{name:'Về hành trình hôm nay',exact:true}).click();
+  await gp.waitForURL(origin+'/today');
+  await gp.getByRole('heading',{name:'Cây 1 ngày',exact:true}).waitFor();
+  assert.equal(await gp.getByRole('button',{name:'🌟 Đã tưới cây hôm nay',exact:true}).isDisabled(),true);
   const [gardenCounts]=await admin`select
    (select count(*)::int from private.garden_recall_sources where day_id=${dayId}) as bindings,
    (select count(*)::int from private.recall_review_events where learner_id=${sharedGardenStudent.id}) as reviews,
    (select count(*)::int from private.fsrs_review_logs where user_id=${sharedGardenStudent.id}) as legacy,
    (select coalesce(sum(amount),0)::int from private.reward_ledger where user_id=${sharedGardenStudent.id} and reward_kind='garden_growth') as growth`;
   assert.deepEqual(gardenCounts,{bindings:5,reviews:5,legacy:0,growth:1});
+  console.log('Vocabulary Studio 07A5 browser: shared Garden session across routes, reload, five canonical reviews, one growth, no legacy writes PASS');
   // Use exactly two of the five already-reviewed cards from this Garden.
   const mapped=await admin`select i.word_id,c.id as card_id,c.revision from private.vocabulary_session_items i
    join private.recall_cards c on c.learner_id=${sharedGardenStudent.id} and c.vocabulary_entry_id=i.word_id
@@ -570,6 +593,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await gp.getByRole('heading',{name:'Cây 1 ngày',exact:true}).waitFor();
   await gp.getByRole('button',{name:'Đăng xuất'}).click();await gp.waitForURL(origin+'/login');
   await gp.goto(pilotSessionUrl);await gp.waitForURL(origin+'/login');
+  await gp.goto(origin+'/vocabulary-studio');await gp.waitForURL(origin+'/login');
   await pilot.ctx.close();
   console.log('Shared engine 05C1 browser: explicit local learner, existing Garden UI, five authoritative answers, reload/resume, canonical reviews, one growth and logout PASS');
   console.log('Shared engine 05C2 browser: same learner and cards, existing Mission 2D/3D form, context loss and reload, two attempts/evidence/source bindings, seven reviews on five cards, one projected mission point, logout PASS');
