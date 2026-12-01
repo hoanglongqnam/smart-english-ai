@@ -1,9 +1,7 @@
 // Exercise the migrated schema; all synthetic rubric fixtures roll back.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {createReadingAssessmentAdapter} from '../src/modules/studios/reading-assessment-adapter.mjs';
 import {summarizeReadingEvidence} from '../src/modules/studios/reading-contract.mjs';
-const assessmentDraft=readFileSync(new URL('../supabase/drafts/reading_assessment.sql',import.meta.url),'utf8');
 import {assembleReadingCatalogEntry} from '../src/modules/studios/reading-catalog.mjs';
 export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewer,publicationId,source,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));assert.ok(!process.env.VERCEL);
@@ -12,9 +10,9 @@ export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewe
  await assert.rejects(admin.begin(async tx=>{
   const [installed]=await tx`select to_regclass('private.reading_rubrics') is not null as rubric,
    to_regprocedure('private.reading_catalog_entry(uuid,uuid,uuid)') is not null as gateway,
+   to_regprocedure('private.reading_assessment_guard(uuid,uuid,uuid,uuid)') is not null as assessment,
    (select count(*)::int from private.reading_rubrics) as initial_rubrics`;
-  assert.deepEqual(installed,{rubric:true,gateway:true,initial_rubrics:0});
-  await tx.unsafe(assessmentDraft);
+  assert.deepEqual(installed,{rubric:true,gateway:true,assessment:true,initial_rubrics:0});
   if(!beforeRole.can_set)await tx.unsafe('grant smart_english_learning_gateway to current_user with set true');
   const asLearning=(fn,scope=tx)=>scope.savepoint(async q=>{
    await q.unsafe('set local role smart_english_learning_gateway');
@@ -121,6 +119,8 @@ export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewe
   assert.deepEqual(await counts(literalSession),{attempts:1,evidence:1,bindings:0,rewards:1});
   await tx`update private.vocabulary_entries set review_status='retired' where id=${word}`;
   await deny(q=>entry(q,vocab),'55000');
+  await assert.rejects(run(vocab,vocabInput),e=>e.code==='55000');
+  assert.deepEqual(await counts(vocabSession),{attempts:1,evidence:1,bindings:1,rewards:1});
   // Independent unmapped reading exercise remains available before withdrawal.
   const independent=assembleReadingCatalogEntry(await asLearning(q=>entry(q,inference)));
   assert.equal(independent.activity.recallTarget,null);
@@ -133,11 +133,11 @@ export async function readingCatalogLab(admin,{dbUrl,learner,peer,author,reviewe
  }),e=>e===rollback);
  const [after]=await admin`select to_regclass('private.reading_rubrics') is not null as schema_installed,
   (select count(*)::int from private.reading_rubrics) as remaining_rubrics,
-  to_regprocedure('private.reading_assessment_guard(uuid,uuid,uuid,uuid)') is null as assessment_draft_rolled_back,
+  to_regprocedure('private.reading_assessment_guard(uuid,uuid,uuid,uuid)') is not null as assessment_installed,
   pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set,
   exists(select 1 from public.content_active_publications where revision_id=${publicationId}) as publication_restored`;
- assert.deepEqual(after,{schema_installed:true,remaining_rubrics:0,assessment_draft_rolled_back:true,can_set:beforeRole.can_set,publication_restored:true});
+ assert.deepEqual(after,{schema_installed:true,remaining_rubrics:0,assessment_installed:true,can_set:beforeRole.can_set,publication_restored:true});
  console.log('Reading Studio 07A3 migrated catalog lab: actual reviewed publication and rubric, canonical mapping, restricted actor/session, immutable metadata, mapping conflict, retirement, withdrawal and rollback PASS');
- console.log('Reading Studio 07A4B1 assessment lab: same Mission scorer/evidence, reading-only no recall, mapped canonical card and receipt, exact retry, wrong session, stale revision, no-card rollback, withdrawal and rubric evidence PASS');
+ console.log('Reading Studio 07A4B2 migrated assessment lab: same Mission scorer/evidence, reading-only no recall, mapped canonical card and receipt, exact retry, wrong session, stale revision, no-card rollback, withdrawal and rubric evidence PASS');
 }
 
