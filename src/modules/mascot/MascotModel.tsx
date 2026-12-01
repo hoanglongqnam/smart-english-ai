@@ -9,9 +9,15 @@ export function MascotFallback(){
     <defs>
       <linearGradient id="mascot-shell" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#e6bc87"/></linearGradient>
       <linearGradient id="mascot-visor" x1="0" y1="0" x2="0.6" y2="1"><stop stopColor="#16404a"/><stop offset="1" stopColor="#071923"/></linearGradient>
+      <linearGradient id="mascot-plasma" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#baffef" stopOpacity=".9"/><stop offset=".45" stopColor="#17cfc2" stopOpacity=".68"/><stop offset="1" stopColor="#ffba51" stopOpacity=".26"/></linearGradient>
+      <radialGradient id="mascot-lift-disc"><stop stopColor="#0af5d4" stopOpacity=".74"/><stop offset="1" stopColor="#0f766e" stopOpacity=".14"/></radialGradient>
     </defs>
-    <ellipse cx="75" cy="158" rx="35" ry="7" fill="#0f766e" opacity=".25"/>
-    <ellipse cx="75" cy="148" rx="29" ry="6" fill="none" stroke="#18e6cd" strokeWidth="2" opacity=".85"/>
+    <ellipse cx="75" cy="160" rx="41" ry="10" fill="url(#mascot-lift-disc)" stroke="#eea033" strokeWidth="2"/>
+    <ellipse cx="75" cy="160" rx="29" ry="7" fill="none" stroke="#18e6cd" strokeWidth="2" opacity=".95"/>
+    <path d="M67 129 Q64 147 45 159 Q75 168 105 159 Q86 147 83 129Z" fill="url(#mascot-plasma)"/>
+    <path d="M72 130L65 160H85L78 130Z" fill="#cefff2" opacity=".78"/>
+    <ellipse cx="75" cy="160" rx="10" ry="3" fill="#cefff2"/>
+    <g transform="translate(0 -8)"><g className={styles.fallbackRobot}>
     <ellipse cx="75" cy="113" rx="57" ry="15" transform="rotate(-12 75 113)" fill="none" stroke="#f5a82b" strokeWidth="2" opacity=".65"/>
     <circle cx="127" cy="104" r="3" fill="#39ffe1"/>
     <path d="M47 103q-22-3-24 19t24 2m56-21q22-3 24 19t-24 2" fill="none" stroke="#e66c12" strokeWidth="11" strokeLinecap="round"/>
@@ -27,6 +33,7 @@ export function MascotFallback(){
     <path d="M67 76q8 7 16 0" stroke="#39ffe1" strokeWidth="3" strokeLinecap="round" fill="none"/>
     <path d="m47 30 28-17 30 17-30 10z" fill="#f08724" stroke="#124a55" strokeWidth="2"/>
     <circle cx="108" cy="32" r="3.5" fill="#ffd46a"/>
+    </g></g>
   </svg>;
 }
 export default function MascotModel(){
