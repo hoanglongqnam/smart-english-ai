@@ -340,6 +340,14 @@ export async function browserAcceptance({engagementConfigs,api,key,studioDb,lear
   await s.goto(origin+'/studio/exercises');
   await s.getByText('Không có quyền truy cập hoặc hệ thống chưa sẵn sàng.',{exact:true}).waitFor();
   await s.goto(origin+'/learn');
+  const catalogFilter=s.getByRole('region',{name:'Tìm và lọc nhiệm vụ',exact:true});
+  await catalogFilter.getByLabel('Tìm nhiệm vụ',{exact:true}).fill('no-matching-mission-000');
+  await catalogFilter.getByRole('button',{name:'Lọc nhiệm vụ',exact:true}).click();
+  await s.getByText('Không tìm thấy nhiệm vụ phù hợp.',{exact:true}).waitFor();
+  await catalogFilter.getByLabel('Tìm nhiệm vụ',{exact:true}).fill('hoi an');
+  await catalogFilter.getByLabel('Trạng thái',{exact:true}).selectOption('new');
+  await catalogFilter.getByRole('button',{name:'Lọc nhiệm vụ',exact:true}).click();
+  await s.getByRole('heading',{name:missionTitle,exact:true}).waitFor();
   await s.locator('article').filter({has:s.getByRole('heading',{name:missionTitle,exact:true})}).getByRole('button',{name:'Bắt đầu'}).click();
   await s.waitForURL(/\/learn\/[0-9a-f-]{36}$/);
   const sessionUrl=s.url(),sessionId=sessionUrl.split('/').at(-1);
