@@ -7,7 +7,7 @@ import styles from './home.module.css';
 const features=[
   {id:'grammar',title:'Ngữ pháp',description:'Khám phá cấu trúc câu, luyện tập theo chủ đề từ dễ đến khó.',tone:'violet',status:'Thử ngay',href:'#grammar-preview'},
   {id:'placement',title:'Kiểm tra trình độ',description:'Hiểu điểm xuất phát để xây dựng lộ trình phù hợp.',tone:'blue',status:'Đang phát triển'},
-  {id:'ai-tutor',title:'Gia sư AI',description:'Thử hội thoại có hướng dẫn với robot nổi. Gia sư AI trực tuyến đang phát triển.',tone:'purple',status:'Đang phát triển'},
+  {id:'ai-tutor',title:'Gia sư AI',description:'Luyện hội thoại có hướng dẫn với robot. AI trực tuyến đang phát triển.',tone:'purple',status:'Thử hội thoại',href:'#mascot-launcher'},
   {id:'review',title:'Ôn tập lỗi sai',description:'Học từ những câu chưa đúng và củng cố kiến thức.',tone:'peach',status:'Đang phát triển'},
   {id:'progress',title:'Tiến độ học tập',description:'Theo dõi mục tiêu và sự tiến bộ qua từng nhiệm vụ.',tone:'mint',status:'Đang phát triển'},
   {id:'arena',title:'English Arena',description:'Khám phá các thử thách tiếng Anh với bạn bè.',tone:'pink',status:'Đang phát triển'},
@@ -24,7 +24,7 @@ export default function Home(){
     <a className={styles.skipLink} href="#home-content">Chuyển đến nội dung</a>
     <header className={styles.navbar}>
       <Link href="/" className={styles.logo}><span className={styles.logoIcon}><Cap/></span><span>Smart English <b>AI</b></span></Link>
-      <nav className={styles.navLinks} aria-label="Điều hướng trang chủ"><a href="#home-content" className={styles.current}>Trang chủ</a><a href="#grammar-preview">Luyện tập</a><a href="#ai-tutor"><span className={styles.navSparkle} aria-hidden="true">✧ </span>AI Tutor</a><a href="#arena"><span className={styles.navTrophy} aria-hidden="true">♛ </span>Bảng xếp hạng</a></nav>
+      <nav className={styles.navLinks} aria-label="Điều hướng trang chủ"><a href="#home-content" className={styles.current} aria-current="page">Trang chủ</a><a href="#grammar-preview">Luyện tập</a><a href="#mascot-launcher"><span className={styles.navSparkle} aria-hidden="true">✧ </span>AI Tutor</a><a href="#arena"><span className={styles.navTrophy} aria-hidden="true">♛ </span>Bảng xếp hạng</a></nav>
       <div className={styles.navActions}><Link className={styles.navLogin} href="/login">Đăng nhập</Link><a className={styles.navStart} href="#grammar-preview">Thử miễn phí <span aria-hidden="true">→</span></a></div>
     </header>
     <main id="home-content" className={styles.content}>
@@ -38,13 +38,14 @@ export default function Home(){
             <a href="#grammar-preview" className={styles.primaryCta}><span aria-hidden="true">▶</span> Bắt đầu luyện tập <span aria-hidden="true">→</span></a>
             <a href="#placement" className={styles.secondaryCta}><span aria-hidden="true">▥</span> Kiểm tra trình độ</a>
           </div>
-          <p className={styles.heroNote}>Foundation Preview · Trải nghiệm mẫu, không cần tài khoản.</p>
+          <p className={styles.heroNote}>Foundation Preview · Học thử không cần tài khoản.</p>
         </div>
-        <div className={styles.art}>
+        <div className={styles.art} aria-hidden="true">
           <Image src="/images/quest-student.avif" alt="" width={425} height={417} unoptimized loading="eager" fetchPriority="high" className={styles.heroImage}/>
         </div>
         <GrammarPreview/>
       </section>
+      <Mascot/>
       <section id="features" className={styles.features} aria-labelledby="features-heading">
         <div className={styles.sectionHead}>
           <h2 id="features-heading"><span aria-hidden="true">✦</span> Khám phá các tính năng học tập nổi bật <span aria-hidden="true">✦</span></h2>
@@ -64,7 +65,6 @@ export default function Home(){
         <a href="#grammar-preview">Thử ngay <span aria-hidden="true">→</span></a>
       </section>
     </main>
-    <Mascot/>
     <footer className={styles.footer}><span>Smart English AI · English Quest</span><span>Foundation Preview · Tính năng học tập chính thức mở theo từng giai đoạn.</span><Link href="/login">Đăng nhập</Link></footer>
   </div>
 }
