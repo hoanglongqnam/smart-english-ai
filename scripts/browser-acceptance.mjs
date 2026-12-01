@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId,retireReading}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:readingId};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -393,6 +393,13 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await guestPage.goto(origin+'/reading-lab');await guestPage.waitForURL(origin+'/login');
   await guest.close();
   stage='reading studio reviewed preview';
+  // The earlier authoring/mission regression has its own readingId.
+  // Never confuse that completed exercise with the configured read-only preview.
+  assert.notEqual(previewReadingId,readingId);
+  const previewCounts=async()=> (await admin`select
+   (select count(*)::int from private.exercise_attempts where exercise_id=${previewReadingId}) as attempts,
+   (select count(*)::int from private.recall_cards where exercise_id=${previewReadingId}) as cards`)[0];
+  assert.deepEqual(await previewCounts(),{attempts:0,cards:0});
   const rb=await login(student),rp=rb.page;
   await rp.getByRole('link',{name:'Reading Studio — xem trước',exact:true}).click();
   await rp.waitForURL(origin+'/reading-lab');
@@ -406,14 +413,12 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   assert.equal(await rp.locator('main form').count(),0);
   await rp.reload();
   await rp.getByRole('heading',{name:'A walk to the park',exact:true}).waitFor();
-  const [readingCounts]=await admin`select
-   (select count(*)::int from private.exercise_attempts where exercise_id=${readingId}) as attempts,
-   (select count(*)::int from private.recall_cards where exercise_id=${readingId}) as cards`;
-  assert.deepEqual(readingCounts,{attempts:0,cards:0});
+  assert.deepEqual(await previewCounts(),{attempts:0,cards:0});
   stage='reading studio retirement';
   await retireReading();
   await rp.reload();await rp.getByRole('heading',{name:'Bài đọc không khả dụng',exact:true}).waitFor();
   assert.equal(await rp.getByText('Go straight. Turn left at the park.',{exact:true}).count(),0);
+  assert.deepEqual(await previewCounts(),{attempts:0,cards:0});
   await rp.goto(origin+'/today');await rp.getByRole('button',{name:'Đăng xuất'}).click();await rp.waitForURL(origin+'/login');
   await rb.ctx.close();
   stage='shared Garden browser fixture';
