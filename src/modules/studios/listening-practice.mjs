@@ -1,6 +1,6 @@
 // Original synthetic practice only. Server callers keep keys and feedback private.
 import {scoreExercise} from '../exercises/scoring-core.mjs';
-const transcript='Meet me at the library at nine. Bring your English book.';
+export const transcript='Meet me at the library at nine. Bring your English book.';
 const items=[
  ['meeting-place','Where will they meet?',['At the library','At the park','At the station'],0,'Library nghĩa là thư viện. Người nói dùng cụm “at the library”.'],
  ['meeting-time','What time will they meet?',['At eight','At nine','At ten'],1,'“At nine” nghĩa là lúc 9 giờ. Hãy chú ý từ chỉ thời gian.'],

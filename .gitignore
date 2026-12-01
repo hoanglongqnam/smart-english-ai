@@ -18,3 +18,5 @@ test-results/
 bootstrap-output/
 next-env.d.ts
 *.tsbuildinfo
+
+/public/listening-lab/meeting.ogg

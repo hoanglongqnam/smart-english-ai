@@ -19,6 +19,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Generate and verify original Listening lab audio
+        run: |
+          if ! command -v espeak-ng >/dev/null && ! command -v espeak >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          bash scripts/generate-listening-audio.sh
       - name: Check integration script syntax
         run: find scripts -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
       - run: node --test tests/*.test.mjs
@@ -29,6 +34,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Generate and verify original Listening lab audio
+        run: |
+          if ! command -v espeak-ng >/dev/null && ! command -v espeak >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          bash scripts/generate-listening-audio.sh
       - name: Install reviewed candidate dependencies
         run: |
           node -v
@@ -58,6 +68,9 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/reading-lab)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/reading-assessment)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/vocabulary-studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/listening-studio)" = 404
+          curl -fsS http://127.0.0.1:3000/listening-lab/meeting.ogg -o /tmp/meeting-served.ogg
+          cmp public/listening-lab/meeting.ogg /tmp/meeting-served.ogg
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -65,6 +78,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Generate and verify original Listening lab audio
+        run: |
+          if ! command -v espeak-ng >/dev/null && ! command -v espeak >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends espeak-ng; fi
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          bash scripts/generate-listening-audio.sh
       - run: |
           npm ci
           npx --no-install supabase --version

@@ -6,7 +6,11 @@ import {createHash} from 'node:crypto';
 test('sample audio exists and matches generated original fixture',()=>{
  const audio=readFileSync(new URL('../public/listening-lab/meeting.ogg',import.meta.url));
  assert.equal(audio.subarray(0,4).toString(),'OggS');
- assert.equal(createHash('sha256').update(audio).digest('hex'),'89f892b2f8bf0ccc4e25f4a9a1321dfefd762121aa28ea41d230f611ec3f4866');
+ const digest=readFileSync(new URL('../bootstrap-output/listening-lab/meeting.sha256',import.meta.url),'utf8').trim();
+ assert.match(digest,/^[a-f0-9]{64}$/);
+ assert.equal(createHash('sha256').update(audio).digest('hex'),digest);
+ assert.ok(audio.length>1000);
+ assert.ok(audio.includes(Buffer.from('OpusHead')));
 });
 test('three learner questions do not disclose keys or transcript',()=>{
  const q=listeningPracticeQuestions();
