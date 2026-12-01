@@ -7,7 +7,7 @@ export default function Practice({questions}:{questions:Exercise[]}){
  const [audioError,setAudioError]=useState(false);
  return <>
  <section className="tile"><h2>🎧 1. Nghe đoạn hội thoại</h2><p>Nghe lại nếu cần, chú ý địa điểm, thời gian và đồ vật.</p>
- <audio controls preload="metadata" aria-label="Đoạn nghe tiếng Anh" onError={()=>setAudioError(true)} style={{width:'100%'}}><source src="/listening-lab/meeting.ogg" type="audio/ogg"/></audio>
+ <audio controls preload="metadata" aria-label="Đoạn nghe tiếng Anh" src="/listening-lab/meeting.ogg" onError={()=>setAudioError(true)} style={{width:'100%'}}/>
  {audioError&&<p role="alert">Không phát được audio. Hãy thử trình duyệt khác hoặc tải lại trang.</p>}
  </section>
  <section className="tile"><h2>2. Trả lời câu hỏi</h2>
