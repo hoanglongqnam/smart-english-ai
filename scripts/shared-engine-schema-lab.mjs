@@ -1,15 +1,15 @@
 // Isolated PostgreSQL transaction rehearsal on trusted synthetic smoke fixtures.
-// No schema is persisted even on success. This is not an authorized migration.
+// Require the migration from fresh local replay. All fixture writes roll back.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {reconcileRewards} from '../src/modules/shared-learning/identity-contract.mjs';
-const ddl=readFileSync(new URL('../supabase/drafts/shared_engine_mapping_ledger.sql',import.meta.url),'utf8');
 export async function sharedEngineSchemaLab(admin,{dbUrl,learner,author,reviewer,peer,exerciseId,sessionId,peerSession,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname),'local synthetic database only');
  assert.ok(!process.env.VERCEL,'lab only');
  const rollback=new Error('intentional shared-engine draft rollback');
  await assert.rejects(admin.begin(async tx=>{
-  await tx.unsafe(ddl);
+  // Never create missing schema in the smoke test: fresh replay must have installed it.
+  const [{installed}]=await tx`select to_regclass('private.exercise_vocabulary_mappings') is not null as installed`;
+  assert.equal(installed,true,'shared engine migration must be applied');
   const [{rls}]=await tx`select relrowsecurity as rls from pg_class where oid='private.exercise_vocabulary_mappings'::regclass`;
   assert.equal(rls,true);
   for(const role of ['anon','authenticated','service_role','smart_english_learning_gateway','smart_english_studio_gateway']){
@@ -50,8 +50,10 @@ export async function sharedEngineSchemaLab(admin,{dbUrl,learner,author,reviewer
   await denied(q=>q`select private.reconcile_mission_reward(${sessionId}::uuid)`,'55000');
   throw rollback;
  }),e=>e===rollback);
- const [after]=await admin`select to_regclass('private.exercise_vocabulary_mappings')::text as mapping,
-  (select count(*)::int from private.reward_ledger where user_id=${learner.id} and source_kind='mission_completion_v1') as rewards`;
- assert.deepEqual(after,{mapping:null,rewards:0});
- console.log('Shared engine 03 transactional draft: mapping review, immutable identity, ACL, typed reward source/replay/conflict and DDL/data rollback PASS');
+ const [after]=await admin`select to_regclass('private.exercise_vocabulary_mappings') is not null as installed,
+  (select count(*)::int from private.exercise_vocabulary_mappings where exercise_id=${exerciseId}) as mappings,
+  (select count(*)::int from private.reward_ledger where user_id=${learner.id} and source_kind='mission_completion_v1') as rewards,
+  (select count(*)::int from private.vocabulary_entries where headword in (${'fixture-'+stamp},${'draft-'+stamp})) as words`;
+ assert.deepEqual(after,{installed:true,mappings:0,rewards:0,words:0});
+ console.log('Shared engine 03 migrated schema: mapping review, immutable identity, ACL, typed reward source/replay/conflict and fixture rollback PASS');
 }

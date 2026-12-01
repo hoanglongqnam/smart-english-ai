@@ -97,6 +97,15 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Generate or verify shared-engine candidate migration
+        run: bash scripts/generate-shared-engine-migration.sh
+      - name: Export exact shared-engine migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-shared-engine-migration
+          path: bootstrap-output/migrations/*_shared_engine_mapping_ledger.sql
+          retention-days: 7
+          if-no-files-found: error
       - name: Start isolated local stack
         run: |
           npx --no-install supabase start --help
@@ -107,6 +116,13 @@ jobs:
           npx --no-install supabase db reset
           npx --no-install supabase test db --help
           npx --no-install supabase test db
+      - name: Inspect local schema and migration history
+        run: |
+          test ! -e supabase/.temp/project-ref
+          npx --no-install supabase migration list --help
+          npx --no-install supabase migration list --local
+          npx --no-install supabase db advisors --help
+          npx --no-install supabase db advisors --local --type all --fail-on none
       - name: Auth and REST boundary
         run: node scripts/auth-smoke.mjs
       - name: Install pinned Chromium browser
@@ -155,3 +171,7 @@ jobs:
           git ls-files --error-unmatch "$garden_migration"
           cmp supabase/drafts/daily_vocabulary_garden.sql "$garden_migration"
           echo 'Garden gate; hosted migration and publication require separate approval.'
+          test "$(find supabase/migrations -maxdepth 1 -name '*_shared_engine_mapping_ledger.sql' | wc -l)" -eq 1 || { echo 'HOLD: commit the reviewed CLI-generated shared-engine migration artifact'; exit 1; }
+          shared_migration=$(find supabase/migrations -maxdepth 1 -name '*_shared_engine_mapping_ledger.sql' -print -quit)
+          git ls-files --error-unmatch "$shared_migration"
+          cmp supabase/drafts/shared_engine_mapping_ledger.sql "$shared_migration"
