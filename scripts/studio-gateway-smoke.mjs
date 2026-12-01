@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import postgres from 'postgres';
 import {browserAcceptance} from './browser-acceptance.mjs';
+import {missionQuestions} from '../src/modules/studios/listening-mission-fixture.mjs';
 import {sharedEngineSchemaLab} from './shared-engine-schema-lab.mjs';
 import {sharedEngineGatewayLab} from './shared-engine-gateway-lab.mjs';
 import {sharedEngineConcurrencyLab} from './shared-engine-concurrency-lab.mjs';
@@ -88,8 +89,8 @@ try{
  const second={id:'short-'+stamp,version:1,type:'short-answer',prompt:'Write the first direction.',options:[]};
  const firstKey={exerciseId:first.id,version:1,type:first.type,correctOptionId:'turn-left'};
  const secondKey={exerciseId:second.id,version:1,type:second.type,acceptedAnswers:['Go straight.']};
- async function exercise(envelope,answer){
-  const [{id}]=await admin`insert into private.exercise_versions(code,version,publication_id,author_id,envelope) values(${envelope.id},1,${revisionId},${author.id},${JSON.stringify(envelope)}::text::jsonb) returning id`;
+ async function exercise(envelope,answer,publication=revisionId){
+  const [{id}]=await admin`insert into private.exercise_versions(code,version,publication_id,author_id,envelope) values(${envelope.id},1,${publication},${author.id},${JSON.stringify(envelope)}::text::jsonb) returning id`;
   await admin`insert into private.exercise_answer_keys(exercise_id,answer_key) values(${id},${JSON.stringify(answer)}::text::jsonb)`;
   await gateway`select private.exercise_review(${reviewer.id}::uuid,${reviewer.session}::uuid,${id}::uuid,'approve','Synthetic exercise and answer review')`;
   return id;
@@ -258,7 +259,21 @@ try{
    values(${'reading-variant-mission-'+v.key+'-'+stamp},1,${'Reading variant '+v.key},array[${exerciseId}::uuid]) returning id`;
   assessmentVariants.push({key:v.key,exerciseId,missionId});
  }
- await browserAcceptance({assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
+ // A distinct reviewed synthetic listening objective and publication; never publish transcript as body.
+ const listeningStudent=await account('listening-mission-browser');
+ await admin`insert into private.user_roles(user_id,role) values(${listeningStudent.id},'student')`;
+ const [{id:listeningObjective}]=await admin`insert into private.learning_objectives(unit_id,code,skill,target_cefr,statement) values(${unit},'listen-bus','listening','A1','Identify explicit details in a spoken announcement.') returning id`;
+ const {revisionId:listeningPublication}=await call(author,{action:'submit',itemCode:'listen-bus-'+stamp,version:1,sourceId:source,objectiveId:listeningObjective,title:'School bus announcement',body:'Listen to the announcement and answer the question.'});
+ await call(reviewer,{action:'review',revisionId:listeningPublication,dimension:'pedagogy',decision:'approve',note:'Synthetic lab only'});
+ await call(reviewer,{action:'review',revisionId:listeningPublication,dimension:'rights',decision:'approve',note:'Original synthetic lab only'});
+ await call(reviewer,{action:'publish',revisionId:listeningPublication});
+ const listeningIds=[];
+ for(const [i,q] of missionQuestions.entries()){
+  const envelope={id:'listen-bus-'+i+'-'+stamp,version:1,type:'single-choice',prompt:q.prompt,options:q.options};
+  listeningIds.push(await exercise(envelope,{exerciseId:envelope.id,version:1,type:'single-choice',correctOptionId:q.correctOptionId},listeningPublication));
+ }
+ const [{id:listeningMission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids) values(${'listen-bus-mission-'+stamp},1,'Listening — School bus',array[${listeningIds[0]}::uuid,${listeningIds[1]}::uuid]) returning id`;
+ await browserAcceptance({listeningStudent,listeningMission,listeningObjective,assessmentVariants,contextWord,assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');

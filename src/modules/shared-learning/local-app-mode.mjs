@@ -65,3 +65,9 @@ export function readingAssessmentLabActivities(env){
   return Object.freeze(list);
  }catch{return [];}
 }
+
+export function listeningMissionLabConfig(env){
+ const learnerId=localLearningLabLearner(env,env?.ENABLE_LISTENING_MISSION_LAB,env?.LISTENING_MISSION_LAB_LEARNER);
+ const missionId=env?.LISTENING_MISSION_LAB_MISSION;
+ return learnerId&&typeof missionId==='string'&&uuid.test(missionId)?Object.freeze({learnerId,missionId}):null;
+}

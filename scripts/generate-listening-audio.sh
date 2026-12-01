@@ -17,3 +17,12 @@ mkdir -p public/listening-lab bootstrap-output/listening-lab
 cp "$tmp/meeting.ogg" public/listening-lab/meeting.ogg
 sha256sum public/listening-lab/meeting.ogg | cut -d ' ' -f1 > bootstrap-output/listening-lab/meeting.sha256
 printf 'Listening fixture: decoded successfully, %s seconds, SHA-256 %s\n' "$duration" "$(cat bootstrap-output/listening-lab/meeting.sha256)"
+
+transcript=$(node --input-type=module -e "import {missionTranscript} from './src/modules/studios/listening-mission-fixture.mjs'; process.stdout.write(missionTranscript)")
+"$voice" -v en-us -s 145 -w "$tmp/school-bus.wav" "$transcript"
+ffmpeg -nostdin -v error -y -i "$tmp/school-bus.wav" -c:a libopus -b:a 32k "$tmp/school-bus.ogg"
+ffmpeg -nostdin -v error -xerror -i "$tmp/school-bus.ogg" -f null -
+duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$tmp/school-bus.ogg")
+awk -v d="$duration" 'BEGIN {exit !(d>=2 && d<=15)}'
+cp "$tmp/school-bus.ogg" public/listening-lab/school-bus.ogg
+printf 'Listening mission fixture: decoded successfully, %s seconds\n' "$duration"
