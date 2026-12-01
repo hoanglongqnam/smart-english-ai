@@ -5,8 +5,10 @@ import {readFileSync} from 'node:fs';
 import {recallTarget,RECALL_POLICIES} from '../src/modules/shared-learning/identity-contract.mjs';
 import {createSharedRecallReviewService} from '../src/modules/shared-learning/recall-policy.mjs';
 import {createRecallPostgresStore} from '../src/modules/mastery/recall-postgres-store.mjs';
+import {createMissionRecallAdapter} from '../src/modules/shared-learning/mission-recall-adapter.mjs';
 const ddl=readFileSync(new URL('../supabase/drafts/shared_engine_gateway.sql',import.meta.url),'utf8');
 const recallDDL=readFileSync(new URL('../supabase/drafts/shared_engine_recall_store.sql',import.meta.url),'utf8');
+const adapterDDL=readFileSync(new URL('../supabase/drafts/shared_engine_mission_adapter.sql',import.meta.url),'utf8');
 export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,reviewer,exerciseId,peerSession,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));
  assert.ok(!process.env.VERCEL,'lab only');
@@ -15,6 +17,7 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
  await assert.rejects(admin.begin(async tx=>{
   await tx.unsafe(ddl);
   await tx.unsafe(recallDDL);
+  await tx.unsafe(adapterDDL);
   // Supabase's local database owner can grant this role to the existing
   // restricted test login but is not necessarily allowed to SET ROLE itself.
   // Grant SET only to the current local owner in this rollback-only transaction.
@@ -99,6 +102,46 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
    assert.deepEqual(await asLearning(r=>review(r)(request),q),receipt);
    throw retired;
   }),e=>e===retired);
+  // Source-bound Mission prototype: existing scorer, real DB, same transaction.
+  // Roll back the whole fixture to preserve all earlier 04A/04B assertions.
+  const adapterRollback=new Error('mission adapter fixture rollback');
+  await assert.rejects(tx.savepoint(async q=>{
+   const input={sessionId:peerSession,expectedRevision:0,idempotencyKey:crypto.randomUUID(),response:'turn-left'};
+   const actor={userId:peer.id,sessionId:peer.session,isAnonymous:false};
+   const adapter=createMissionRecallAdapter({transaction:fn=>asLearning(fn,q),verifyActor:async()=>actor,clock:()=>receipt.dueAt});
+   const missing=new Error('missing receipt probe rollback');
+   await assert.rejects(q.savepoint(async probe=>{
+    await asLearning(async r=>{
+     await r`select private.shared_mission_commit_with_recall(${peer.id}::uuid,${peer.session}::uuid,${peerSession}::uuid,0,${input.idempotencyKey}::uuid,${input.response}::text,${exerciseId}::uuid,true,'deterministic-v1')`;
+    },probe);
+    await assert.rejects(probe.savepoint(r=>r.unsafe('set constraints private.shared_mission_recall_required immediate')),e=>e.code==='55000');
+    throw missing;
+   }),e=>e===missing);
+   const [before]=await q`select revision from private.mission_sessions where id=${peerSession}`;
+   assert.equal(before.revision,0);
+   // Invalid provider clock must roll back both actual attempt and source binding.
+   const badClock=createMissionRecallAdapter({transaction:fn=>asLearning(fn,q),verifyActor:async()=>actor,clock:()=>now});
+   await assert.rejects(badClock(input),TypeError);
+   const [unchanged]=await q`select revision,(select count(*)::int from private.mission_recall_sources) as bindings from private.mission_sessions where id=${peerSession}`;
+   assert.deepEqual(unchanged,{revision:0,bindings:0});
+   const result=await adapter(input);
+   assert.equal(result.attempt.correct,true);assert.equal(result.recall.rating,3);
+   assert.equal(result.recall.reviewId,result.attempt.attemptId);
+   assert.equal(result.recall.cardId,cardId);assert.equal(result.recall.revision,2);
+   // Force the deferred integrity check in the lab before rolling back.
+   await q.unsafe('set constraints private.shared_mission_recall_required immediate');
+   assert.deepEqual(await adapter(input),result);
+   await assert.rejects(adapter({...input,response:'changed'}),e=>e.code==='55000');
+   await denied(r=>r`select private.shared_mission_recall_request(${learner.id}::uuid,${learner.session}::uuid,${result.attempt.attemptId}::uuid)`,'42501',q);
+   await denied(r=>r`select * from private.mission_recall_sources`,'42501',q);
+   const [counts]=await q`select
+    (select count(*)::int from private.exercise_attempts where session_id=${peerSession}) as attempts,
+    (select count(*)::int from private.mission_recall_sources) as bindings,
+    (select count(*)::int from private.recall_review_events where card_id=${cardId}) as events,
+    (select revision from private.recall_cards where id=${cardId}) as revision`;
+   assert.deepEqual(counts,{attempts:1,bindings:1,events:2,revision:2});
+   throw adapterRollback;
+  }),e=>e===adapterRollback);
   const k1=crypto.randomUUID(),r1='turn-left';
   const p1=await asLearning(q=>prepare(q,0,k1,r1));assert.equal(p1.exerciseId,exerciseId);
   const a1=await asLearning(q=>commit(q,0,k1,r1,p1.exerciseId,true));
@@ -137,15 +180,17 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
  }),e=>e===rollback);
  const [after]=await admin`select to_regprocedure('private.shared_mission_recall_target(uuid,uuid,uuid)') is null as gateway_rolled_back,
   not exists(select 1 from information_schema.columns where table_schema='private' and table_name='recall_cards' and column_name='vocabulary_entry_id') as recall_ddl_rolled_back,
+  to_regclass('private.mission_recall_sources') is null as adapter_ddl_rolled_back,
   (select count(*)::int from private.recall_cards where learner_id=${peer.id}) as recall_cards,
   (select count(*)::int from private.recall_review_events where learner_id=${peer.id}) as recall_events,
   (select revision from private.mission_sessions where id=${peerSession}) as revision,
   (select count(*)::int from private.exercise_attempts where session_id=${peerSession}) as attempts,
   (select count(*)::int from private.reward_ledger where user_id=${peer.id} and source_kind='mission_completion_v1') as rewards,
   exists(select 1 from private.user_roles where user_id=${peer.id} and role='student') as role_restored`;
- assert.deepEqual(after,{gateway_rolled_back:true,recall_ddl_rolled_back:true,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
+ assert.deepEqual(after,{gateway_rolled_back:true,recall_ddl_rolled_back:true,adapter_ddl_rolled_back:true,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
  const [afterRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  assert.deepEqual(afterRole,beforeRole,'temporary test role membership must roll back');
  console.log('Shared engine 04A draft: owned mapped target, retirement, restricted role, atomic mission ledger projection, conflict rollback, exact replay and revocation PASS');
  console.log('Shared engine 04B draft: existing recall store vocabulary identity, pinned provider, legacy history HOLD, retirement, replay and rollback PASS');
+ console.log('Shared engine 04C1 draft: real Mission scorer, owned source-bound recall, required receipt, atomic rollback, replay and ACL PASS');
 }
