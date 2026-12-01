@@ -6,7 +6,7 @@ import {createServer} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 import {setTimeout as delay} from 'node:timers/promises';
-export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading}){
+export async function browserAcceptance({api,key,studioDb,learningDb,author,reviewer,student,source,objective,publicationId,stamp,missionTitle,admin,sharedGardenStudent,sharedMission,readingId:previewReadingId,retireReading,assessmentStudent,assessmentId,assessmentMission,retireAssessment}){
  const origin='http://127.0.0.1:3001';
  assert.match(api,/^http:\/\/(127\.0\.0\.1|localhost):\d+$/);
  for(const raw of [studioDb,learningDb])assert.ok(['127.0.0.1','localhost'].includes(new URL(raw).hostname));
@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -421,6 +421,39 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   assert.deepEqual(await previewCounts(),{attempts:0,cards:0});
   await rp.goto(origin+'/today');await rp.getByRole('button',{name:'Đăng xuất'}).click();await rp.waitForURL(origin+'/login');
   await rb.ctx.close();
+  stage='reading assessment authenticated submit';
+  const ab=await login(assessmentStudent),ap=ab.page;
+  await ap.getByRole('link',{name:'Reading Studio — luyện tập',exact:true}).click();
+  await ap.waitForURL(origin+'/reading-assessment');
+  await ap.getByRole('heading',{name:'A walk to the park',exact:true}).waitFor();
+  const [beforeReading]=await admin`select count(*)::int as sessions from private.mission_sessions where user_id=${assessmentStudent.id} and mission_id=${assessmentMission}`;
+  assert.equal(beforeReading.sessions,0);
+  await ap.getByRole('button',{name:'Bắt đầu bài đọc',exact:true}).click();
+  await ap.getByRole('heading',{name:'Where should you turn left?',exact:true}).waitFor();
+  const sid=await ap.locator('input[name=sessionId]').inputValue();
+  await ap.reload();assert.equal(await ap.locator('input[name=sessionId]').inputValue(),sid);
+  assert.ok(!(await ap.content()).includes('correctOptionId'));
+  assert.ok(!(await ap.content()).includes('Internal assessment rubric only.'));
+  await ap.getByRole('radio',{name:'At the park',exact:true}).check();
+  await ap.getByRole('button',{name:'Gửi câu trả lời',exact:true}).click();
+  await ap.getByRole('heading',{name:'Hoàn thành bài đọc!',exact:true}).waitFor();
+  await ap.getByText('Câu trả lời chính xác.',{exact:true}).waitFor();
+  await ap.reload();await ap.getByRole('heading',{name:'Hoàn thành bài đọc!',exact:true}).waitFor();
+  const readingAssessmentCounts=async()=> (await admin`select
+   (select count(*)::int from private.exercise_attempts where session_id=${sid} and exercise_id=${assessmentId}) as attempts,
+   (select count(*)::int from private.assessment_evidence e join private.exercise_attempts a on a.id=e.attempt_id where a.session_id=${sid} and e.support='independent' and e.correct) as evidence,
+   (select count(*)::int from private.mission_recall_sources b join private.exercise_attempts a on a.id=b.attempt_id where a.session_id=${sid}) as bindings,
+   (select count(*)::int from private.mission_rewards where session_id=${sid}) as rewards,
+   (select count(*)::int from private.recall_cards where learner_id=${assessmentStudent.id}) as cards`)[0];
+  assert.deepEqual(await readingAssessmentCounts(),{attempts:1,evidence:1,bindings:0,rewards:1,cards:0});
+  await ap.goto(origin+'/learn');assert.equal(await ap.getByRole('heading',{name:'Reading assessment synthetic mission',exact:true}).count(),0);
+  await ap.goto(origin+'/learn/'+sid);await ap.getByRole('heading',{name:'Nhiệm vụ không khả dụng',exact:true}).waitFor();
+  await retireAssessment();
+  await ap.goto(origin+'/reading-assessment');await ap.getByRole('heading',{name:'Bài đọc không khả dụng',exact:true}).waitFor();
+  assert.deepEqual(await readingAssessmentCounts(),{attempts:1,evidence:1,bindings:0,rewards:1,cards:0});
+  await ap.goto(origin+'/today');await ap.getByRole('button',{name:'Đăng xuất'}).click();await ap.waitForURL(origin+'/login');
+  await ap.goto(origin+'/reading-assessment');await ap.waitForURL(origin+'/login');
+  await ab.ctx.close();
   stage='shared Garden browser fixture';
   for(let n=1;n<=5;n++){
    await admin`insert into private.vocabulary_entries(headword,meaning_vi,part_of_speech,cefr_code,example_en,source_label,review_status,language_reviewer,rights_reviewer,review_note)
@@ -430,7 +463,9 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   stage='reading studio other learner denial';
   assert.equal(await gp.getByRole('link',{name:'Reading Studio — xem trước',exact:true}).count(),0);
   const deniedReading=await gp.goto(origin+'/reading-lab');assert.equal(deniedReading?.status(),404);
+  assert.equal(await gp.goto(origin+'/reading-assessment').then(r=>r?.status()),404);
   await gp.goto(origin+'/today');
+  console.log('Reading Studio 07A4B3 browser: authenticated start, persisted single independent attempt/evidence/reward, reload, no recall, ordinary mission isolation, retirement and logout PASS');
   console.log('Reading Studio 07A4A browser: real reviewed passage, safe projection, reload, no assessment writes, retirement and authenticated learner isolation PASS');
   const dialog=gp.locator('dialog[open]');
   await dialog.waitFor();

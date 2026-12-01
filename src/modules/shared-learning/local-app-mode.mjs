@@ -29,3 +29,10 @@ export function readingStudioLabConfig(env){
 export function sharedMissionLabLearner(env){
  return env?.ENABLE_SHARED_MISSION_LAB==='1'?sharedGardenLabLearner(env):null;
 }
+
+ // Separate assessment pilot: no browser-selected learner, exercise or mission.
+export function readingAssessmentLabConfig(env){
+ const learnerId=localLearningLabLearner(env,env?.ENABLE_READING_ASSESSMENT_LAB,env?.READING_ASSESSMENT_LAB_LEARNER);
+ const exerciseId=env?.READING_ASSESSMENT_LAB_EXERCISE,missionId=env?.READING_ASSESSMENT_LAB_MISSION;
+ return learnerId&&typeof exerciseId==='string'&&uuid.test(exerciseId)&&typeof missionId==='string'&&uuid.test(missionId)?Object.freeze({learnerId,exerciseId,missionId}):null;
+}

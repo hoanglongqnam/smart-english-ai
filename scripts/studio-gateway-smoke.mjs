@@ -228,7 +228,15 @@ try{
  const readingId=await exercise(readingEnvelope,{exerciseId:readingEnvelope.id,version:1,type:'single-choice',correctOptionId:'option-a'});
  await admin`insert into private.reading_rubrics(exercise_id,reviewer_id,dimension,criterion,recall_intent)
  values(${readingId},${reviewer.id},'literal','Identify the park as the turning point. Internal rubric only.','none')`;
- await browserAcceptance({readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
+ const assessmentStudent=await account('reading-assessment-browser');
+ await admin`insert into private.user_roles(user_id,role) values(${assessmentStudent.id},'student')`;
+ const assessmentEnvelope={...readingEnvelope,id:'reading-assessment-browser-'+stamp};
+ const assessmentId=await exercise(assessmentEnvelope,{exerciseId:assessmentEnvelope.id,version:1,type:'single-choice',correctOptionId:'option-a'});
+ await admin`insert into private.reading_rubrics(exercise_id,reviewer_id,dimension,criterion,recall_intent)
+ values(${assessmentId},${reviewer.id},'literal','Internal assessment rubric only.','none')`;
+ const [{id:assessmentMission}]=await admin`insert into private.mission_versions(code,version,title,exercise_ids)
+ values(${'reading-assessment-browser-mission-'+stamp},1,'Reading assessment synthetic mission',array[${assessmentId}::uuid]) returning id`;
+ await browserAcceptance({assessmentStudent,assessmentId,assessmentMission,retireAssessment:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${assessmentId}::uuid,'Synthetic assessment withdrawal')`,readingId,retireReading:async()=>gateway`select private.exercise_retire(${reviewer.id}::uuid,${reviewer.session}::uuid,${readingId}::uuid,'Synthetic browser withdrawal')`,api,key,studioDb:restricted.toString(),learningDb:learningUrl.toString(),author,reviewer,student:browserStudent,source,objective,publicationId:revisionId,stamp,missionTitle:'Explore Hoi An - synthetic directions',admin,sharedGardenStudent:sharedBrowserStudent,sharedMission:{id:sharedMissionId,title:sharedMissionTitle,firstId:sharedFirstId,secondId:sharedSecondId}});
 
  // Keep committed synthetic fixtures separate from all earlier regression probes.
  const sharedGardenStudent=await account('shared-garden'),sharedRaceStudent=await account('shared-race');
