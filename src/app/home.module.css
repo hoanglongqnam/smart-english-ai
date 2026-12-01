@@ -320,3 +320,6 @@
 @media(max-width:900px){
   .footer{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 }
+
+/* Account menu remains compact on small screens. */
+.accountMenu{position:relative;min-width:0}.accountMenu>summary{cursor:pointer;list-style:none;max-width:210px}.accountMenu>summary::-webkit-details-marker{display:none}.accountMenu>summary:focus-visible{outline:3px solid #af6b00;outline-offset:3px}.accountAvatar{display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:#ddd3ff;color:#44249d;font-size:13px;font-weight:850}.accountName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.accountPanel{position:absolute;right:0;top:calc(100% + 8px);min-width:185px;padding:8px;border:1px solid #ded6f8;border-radius:14px;background:#fff;box-shadow:0 12px 30px #39258a26;z-index:10}.accountPanel>a,.accountPanel button{display:block;width:100%;text-align:left;padding:10px;color:#30215b;background:transparent;border-radius:8px;font-size:14px;font-weight:700}.accountPanel a:hover,.accountPanel button:hover{background:#f1edff}.accountPanel form{margin:0;padding:0;border:0;max-width:none}.accountPanel form button{margin:0}@media(max-width:640px){.accountMenu>summary{max-width:42vw;padding:7px 9px;gap:5px}.accountAvatar{width:22px;height:22px;flex-basis:22px}.navActions{min-width:0}}
