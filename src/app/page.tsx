@@ -1,12 +1,13 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import GrammarPreview from './grammar-preview';
+import Mascot from '@/modules/mascot/Mascot';
 import styles from './home.module.css';
 
 const features=[
   {id:'grammar',title:'Ngữ pháp',description:'Khám phá cấu trúc câu, luyện tập theo chủ đề từ dễ đến khó.',tone:'violet',status:'Thử ngay',href:'#grammar-preview'},
   {id:'placement',title:'Kiểm tra trình độ',description:'Hiểu điểm xuất phát để xây dựng lộ trình phù hợp.',tone:'blue',status:'Đang phát triển'},
-  {id:'ai-tutor',title:'Gia sư AI',description:'Hỏi đáp, luyện giao tiếp và hiểu lý do đằng sau mỗi câu trả lời.',tone:'purple',status:'Đang phát triển'},
+  {id:'ai-tutor',title:'Gia sư AI',description:'Thử hội thoại có hướng dẫn với robot nổi. Gia sư AI trực tuyến đang phát triển.',tone:'purple',status:'Đang phát triển'},
   {id:'review',title:'Ôn tập lỗi sai',description:'Học từ những câu chưa đúng và củng cố kiến thức.',tone:'peach',status:'Đang phát triển'},
   {id:'progress',title:'Tiến độ học tập',description:'Theo dõi mục tiêu và sự tiến bộ qua từng nhiệm vụ.',tone:'mint',status:'Đang phát triển'},
   {id:'arena',title:'English Arena',description:'Khám phá các thử thách tiếng Anh với bạn bè.',tone:'pink',status:'Đang phát triển'},
@@ -63,6 +64,7 @@ export default function Home(){
         <a href="#grammar-preview">Thử ngay <span aria-hidden="true">→</span></a>
       </section>
     </main>
+    <Mascot/>
     <footer className={styles.footer}><span>Smart English AI · English Quest</span><span>Foundation Preview · Tính năng học tập chính thức mở theo từng giai đoạn.</span><Link href="/login">Đăng nhập</Link></footer>
   </div>
 }
