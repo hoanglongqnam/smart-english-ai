@@ -322,11 +322,11 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   const preview=s.locator('[data-world-purpose="mission-preview"]');
   await preview.getByRole('heading',{name:'Khám phá ở chế độ 2D'}).waitFor();
   assert.equal(await preview.getByRole('button',{name:'Trò chuyện',exact:true}).count(),0);
-  const form=s.locator('form:has(input[name="expectedRevision"])');
+  const missionForm=s.locator('form:has(input[name="expectedRevision"])');
   const progress=s.getByRole('progressbar',{name:'Tiến độ nhiệm vụ'});
-  const snapshot=async()=>({session:await form.locator('input[name="sessionId"]').inputValue(),revision:await form.locator('input[name="expectedRevision"]').inputValue(),key:await form.locator('input[name="idempotencyKey"]').inputValue(),progress:await progress.getAttribute('value'),prompt:await s.getByRole('heading',{name:'Which way at the park?',exact:true}).innerText()});
+  const snapshot=async()=>({session:await missionForm.locator('input[name="sessionId"]').inputValue(),revision:await missionForm.locator('input[name="expectedRevision"]').inputValue(),key:await missionForm.locator('input[name="idempotencyKey"]').inputValue(),progress:await progress.getAttribute('value'),prompt:await s.getByRole('heading',{name:'Which way at the park?',exact:true}).innerText()});
   const initial=await snapshot();
-  assert.equal(await form.count(),1);
+  assert.equal(await missionForm.count(),1);
   await s.getByRole('radio',{name:'Left',exact:true}).check();
   await preview.getByRole('button',{name:'Thử chế độ 3D'}).click();
   const canvas=preview.locator('[data-world-renderer="3d"] canvas');
