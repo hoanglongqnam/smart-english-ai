@@ -17,7 +17,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
  // NEXT_PUBLIC values must be supplied to the build and start process together.
  const labEnv={...process.env,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:api,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:key,SITE_URL:origin,
    ENABLE_PASSWORD_LOGIN:'1',ENABLE_GOOGLE_AUTH:'0',ENABLE_CONTENT_STUDIO:'1',STUDIO_DB_URL:studioDb,STUDIO_DB_LOCAL_TEST:'1',
-   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission};
+   ENABLE_LEARNING:'1',LEARNING_DB_URL:learningDb,LEARNING_DB_LOCAL_TEST:'1',ENABLE_WORLD_LAB:'1',ENABLE_MISSION_WORLD_LAB:'1',NEXT_TELEMETRY_DISABLED:'1',ENABLE_SHARED_GARDEN_LAB:'1',ENABLE_SHARED_MISSION_LAB:'1',ENABLE_VOCABULARY_STUDIO_LAB:'1',SHARED_GARDEN_LAB_LEARNER:sharedGardenStudent.id,ENABLE_READING_STUDIO_LAB:'1',READING_STUDIO_LAB_LEARNER:student.id,READING_STUDIO_LAB_EXERCISE:previewReadingId,ENABLE_READING_ASSESSMENT_LAB:'1',READING_ASSESSMENT_LAB_LEARNER:assessmentStudent.id,READING_ASSESSMENT_LAB_EXERCISE:assessmentId,READING_ASSESSMENT_LAB_MISSION:assessmentMission,READING_ASSESSMENT_LAB_VARIANTS:JSON.stringify(assessmentVariants),ENABLE_LISTENING_PRACTICE_LAB:'1',LISTENING_PRACTICE_LAB_LEARNER:student.id,ENABLE_LISTENING_MISSION_LAB:'1',LISTENING_MISSION_LAB_LEARNER:listeningStudent.id,LISTENING_MISSION_LAB_MISSION:listeningMission,ENABLE_WRITING_STUDIO_LAB:'1',WRITING_STUDIO_LAB_LEARNER:student.id};
  console.log('Building isolated authenticated production browser fixture');
  try{execFileSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env:labEnv,stdio:'ignore',timeout:600000});}
  catch{throw new Error('Isolated authenticated production build failed; inspect locally with synthetic credentials only');}
@@ -64,6 +64,7 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   const authorBrowser=await login(author),p=authorBrowser.page;
   assert.equal(await p.getByRole('link',{name:'Listening Studio — luyện nghe',exact:true}).count(),0);
   assert.equal((await p.goto(origin+'/listening-studio'))?.status(),404);
+  assert.equal((await p.goto(origin+'/writing-studio'))?.status(),404);
   await p.goto(origin+'/studio');
   const title='Browser original '+stamp,code='browser-'+stamp;
   await p.getByLabel('Mã nội dung').fill(code);
@@ -440,6 +441,26 @@ export async function browserAcceptance({api,key,studioDb,learningDb,author,revi
   await rp.getByRole('link',{name:'Về hành trình hôm nay',exact:true}).click();
   await rp.waitForURL(origin+'/today');
   console.log('Listening practice browser: navigation, real decoded audio playback, wrong/correct answers, transcript after submission, retry, access denial and no assessment writes PASS');
+  stage='Writing Studio guided practice';
+  await rp.getByRole('link',{name:'Writing Studio — luyện viết',exact:true}).click();
+  await rp.waitForURL(origin+'/writing-studio');
+  const guided=rp.getByRole('region',{name:'Viết câu theo gợi ý',exact:true});
+  const writing=guided.getByRole('textbox');
+  await writing.fill('Lan go to school by bus every day.');
+  await guided.getByRole('button',{name:'Xem phản hồi',exact:true}).click();
+  await guided.getByRole('heading',{name:'Thử chỉnh lại câu',exact:true}).waitFor();
+  await writing.fill('Lan goes to school by bus every day.');
+  await guided.getByRole('button',{name:'Xem phản hồi',exact:true}).click();
+  await guided.getByRole('heading',{name:'Khớp đáp án mẫu!',exact:true}).waitFor();
+  const paragraph=rp.getByRole('region',{name:'Viết đoạn văn ngắn',exact:true});
+  await paragraph.getByRole('textbox').fill('I go to school at seven.');
+  await paragraph.getByRole('button',{name:'Xem phản hồi',exact:true}).click();
+  await paragraph.getByText('6 từ — chưa nằm trong khoảng 30–50 từ.',{exact:true}).waitFor();
+  await paragraph.getByRole('checkbox').first().check();
+  assert.deepEqual(await listeningCounts(),beforeListening);
+  await rp.getByRole('link',{name:'Về hành trình hôm nay',exact:true}).click();
+  await rp.waitForURL(origin+'/today');
+  console.log('Writing Studio: authenticated guided revision, paragraph checklist and no assessment writes PASS');
   stage='reading studio preview';
   assert.equal(await rp.getByRole('link',{name:'Vocabulary Studio — luyện từ',exact:true}).count(),0);
   assert.equal(await rp.goto(origin+'/vocabulary-studio').then(r=>r?.status()),404);
