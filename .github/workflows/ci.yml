@@ -188,6 +188,8 @@ jobs:
           npx --no-install supabase db advisors --local --type all --fail-on none
       - name: Auth and REST boundary
         run: node scripts/auth-smoke.mjs
+      - name: Grade 6 private intake transaction acceptance
+        run: node scripts/grade6-private-intake-smoke.mjs
       - name: Install pinned Chromium browser
         run: npx --no-install playwright-core install --with-deps chromium
       - name: Integrated Studio, Learning gateways and authenticated Chromium
