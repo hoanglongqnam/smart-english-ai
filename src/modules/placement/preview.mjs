@@ -1,146 +1,34 @@
-// Original, unreviewed demonstration items. Not a published assessment bank.
-const topics = {be:'Động từ to be',present:'Hiện tại đơn',past:'Quá khứ đơn',structure:'Cấu trúc câu thông dụng'};
-const bank = [
-  [
-    "be",
-    "My sister ___ twelve years old.",
-    [
-      "am",
-      "is",
-      "are"
-    ],
-    1,
-    "Động từ to be với chủ ngữ số ít dùng is."
-  ],
-  [
-    "be",
-    "We ___ in the school library.",
-    [
-      "is",
-      "am",
-      "are"
-    ],
-    2,
-    "Chủ ngữ we đi với are."
-  ],
-  [
-    "be",
-    "___ your friends at home?",
-    [
-      "Are",
-      "Is",
-      "Am"
-    ],
-    0,
-    "Đảo are lên đầu khi hỏi với chủ ngữ số nhiều."
-  ],
-  [
-    "present",
-    "Mai ___ her bike to school every day.",
-    [
-      "rides",
-      "ride",
-      "riding"
-    ],
-    0,
-    "Hiện tại đơn với ngôi thứ ba số ít: rides."
-  ],
-  [
-    "present",
-    "They ___ football on Mondays.",
-    [
-      "plays",
-      "play",
-      "playing"
-    ],
-    1,
-    "Chủ ngữ they dùng động từ nguyên mẫu."
-  ],
-  [
-    "present",
-    "___ Nam like English?",
-    [
-      "Do",
-      "Is",
-      "Does"
-    ],
-    2,
-    "Câu hỏi hiện tại đơn với Nam dùng does."
-  ],
-  [
-    "past",
-    "Yesterday, we ___ a new song.",
-    [
-      "learn",
-      "learned",
-      "learning"
-    ],
-    1,
-    "Yesterday chỉ thời gian đã qua; dùng learned."
-  ],
-  [
-    "past",
-    "I ___ to the museum last Sunday.",
-    [
-      "went",
-      "go",
-      "going"
-    ],
-    0,
-    "Quá khứ của go là went."
-  ],
-  [
-    "past",
-    "She didn't ___ her lunch at school.",
-    [
-      "ate",
-      "eats",
-      "eat"
-    ],
-    2,
-    "Sau didn't dùng động từ nguyên mẫu."
-  ],
-  [
-    "structure",
-    "There ___ some books on the desk.",
-    [
-      "is",
-      "are",
-      "am"
-    ],
-    1,
-    "There are dùng với danh từ số nhiều."
-  ],
-  [
-    "structure",
-    "This bag is ___ than that one.",
-    [
-      "lighter",
-      "lightest",
-      "light"
-    ],
-    0,
-    "So sánh hơn của light là lighter."
-  ],
-  [
-    "structure",
-    "You ___ wear a helmet when riding a bike.",
-    [
-      "are",
-      "does",
-      "should"
-    ],
-    2,
-    "Should dùng để đưa ra lời khuyên."
-  ]
-];
-export const placementVersion = 'grammar-preview-v1';
-export function getQuestions(){
- return bank.map(([topic,prompt,choices],i)=>({id:i+1,topic:topics[topic],prompt,choices:[...choices]}));
+// Original, uncalibrated sample questions. Difficulty is editorial, not empirical.
+const topics = {be:'Động từ to be',present:'Hiện tại đơn',nouns:'Danh từ',prepositions:'Giới từ',past:'Quá khứ đơn',modals:'Động từ khuyết thiếu',comparisons:'So sánh',questions:'Câu hỏi',continuous:'Tiếp diễn',quantifiers:'Lượng từ',future:'Tương lai',verbs:'Dạng động từ',perfect:'Thì hoàn thành',clauses:'Mệnh đề và liên từ',passive:'Câu bị động',conditionals:'Câu điều kiện',reported:'Câu tường thuật',relative:'Mệnh đề quan hệ',wish:'Câu ước'};
+const levels={easy:{label:'Dễ',base:100,slow:20000},medium:{label:'Trung bình',base:200,slow:35000},hard:{label:'Khó',base:300,slow:60000}};
+const bank=[["easy","be","My sister ___ twelve years old.",["am","is","are"],1,"Chủ ngữ số ít dùng is."],["medium","past","She didn't ___ her lunch at school.",["ate","eat","eats"],1,"Sau didn't dùng động từ nguyên mẫu."],["hard","conditionals","If I ___ more free time, I would join the art club.",["have","will have","had"],2,"Điều kiện loại 2: if + quá khứ đơn, would + động từ nguyên mẫu."],["easy","present","Mai ___ her bike to school every day.",["rides","ride","riding"],0,"Hiện tại đơn với Mai dùng rides."],["medium","continuous","Listen! Someone ___ at the door.",["knocks","knocked","is knocking"],2,"Listen! gợi hành động đang diễn ra."],["hard","reported","Nam said, 'I am tired.' → Nam said that he ___ tired.",["was","is being","has"],0,"Câu tường thuật với said thường lùi am thành was."],["easy","be","___ your friends at home?",["Is","Am","Are"],2,"Chủ ngữ số nhiều dùng Are."],["medium","quantifiers","There isn't ___ milk in the fridge.",["any","many","a few"],0,"Any dùng với danh từ không đếm được trong câu phủ định."],["hard","relative","The girl ___ brother is in my class won the race.",["who","whose","which"],1,"Whose chỉ quan hệ sở hữu."],["easy","present","They ___ football on Mondays.",["plays","play","playing"],1,"They đi với động từ nguyên mẫu."],["medium","comparisons","This is ___ book I have ever read.",["more interesting","the most interesting","most interesting than"],1,"So sánh nhất dùng the most interesting."],["hard","passive","The new library ___ next month.",["will open by workers","will be opening by workers","will be opened"],2,"Bị động tương lai đơn: will be + quá khứ phân từ."],["easy","nouns","There are two ___ on the desk.",["pens","pen","a pen"],0,"Two đi với danh từ số nhiều."],["medium","future","Look at those dark clouds! It ___ rain.",["rains","rained","is going to"],2,"Be going to dự đoán dựa trên dấu hiệu hiện tại."],["hard","perfect","By the time we arrived, the film ___.",["had started","starts","has start"],0,"Quá khứ hoàn thành chỉ hành động xảy ra trước một mốc trong quá khứ."],["easy","prepositions","We have English ___ Monday.",["in","at","on"],2,"Dùng on trước ngày trong tuần."],["medium","verbs","Lan enjoys ___ pictures after school.",["drawing","draw","to drawing"],0,"Enjoy đi với V-ing."],["hard","clauses","___ being tired, Hoa finished her homework.",["Although","Despite","Because"],1,"Despite đi với danh từ hoặc V-ing."],["easy","past","Yesterday, we ___ a new song.",["learned","learn","learning"],0,"Yesterday chỉ thời gian đã qua."],["medium","perfect","I have known my best friend ___ 2022.",["for","since","during"],1,"Since chỉ mốc thời gian bắt đầu."],["hard","verbs","My teacher advised me ___ more books.",["reading","read","to read"],2,"Advise + tân ngữ + to-infinitive."],["easy","modals","You ___ wear a helmet when riding a bike.",["are","should","does"],1,"Should dùng để đưa ra lời khuyên."],["medium","clauses","We stayed indoors ___ it was raining heavily.",["although","but","because"],2,"Because nêu nguyên nhân."],["hard","comparisons","The harder you practise, ___ you become.",["the better","better than","the best"],0,"Cấu trúc so sánh kép: the + comparative, the + comparative."],["easy","comparisons","This bag is ___ than that one.",["lightest","light","lighter"],2,"So sánh hơn của light là lighter."],["medium","passive","The classroom ___ every afternoon.",["is cleaned","cleans","is cleaning"],0,"Bị động hiện tại đơn: is + quá khứ phân từ."],["hard","wish","I wish I ___ speak English more confidently.",["can","could","will"],1,"Wish về hiện tại dùng could để diễn tả khả năng mong muốn."],["easy","questions","___ do you live? — In Da Nang.",["Where","When","Who"],0,"Where hỏi về địa điểm."],["medium","conditionals","If it rains tomorrow, we ___ at home.",["stayed","will stay","would have stayed"],1,"Điều kiện loại 1: if + hiện tại đơn, will + động từ nguyên mẫu."],["hard","reported","She asked me where ___.",["did I live","do I live","I lived"],2,"Câu hỏi gián tiếp dùng trật tự chủ ngữ + động từ, không đảo trợ động từ."]];
+export const placementVersion='grammar-preview-v2';
+export const durationMs=1200000;
+export function getQuestions(){return bank.map(([difficulty,topic,prompt,choices],i)=>({id:i+1,difficulty,topic:topics[topic],prompt,choices:[...choices]}));}
+export function questionPoints(difficulty,elapsedMs,correct){
+ if(!Object.hasOwn(levels,difficulty)||!Number.isInteger(elapsedMs)||elapsedMs<0||elapsedMs>durationMs)throw new Error('Invalid score inputs');
+ if(!correct)return 0;
+ const {base,slow}=levels[difficulty];
+ return base+Math.round(base*.2*Math.max(0,Math.min(1,(slow-elapsedMs)/(slow-2000))));
 }
-export function scorePlacement(answers){
- if(!Array.isArray(answers)||answers.length!==bank.length||Array.from(answers).some((a,i)=>!Number.isInteger(a)||a<0||a>=bank[i][2].length)) throw new Error('Invalid placement responses');
- const breakdown=Object.entries(topics).map(([key,label])=>({label,correct:bank.filter((q,i)=>q[0]===key&&answers[i]===q[3]).length,total:bank.filter(q=>q[0]===key).length}));
- const review=bank.flatMap((q,i)=>answers[i]===q[3]?[]:[{id:i+1,prompt:q[1],selected:q[2][answers[i]],answer:q[2][q[3]],explanation:q[4]}]);
- return {version:placementVersion,correct:bank.length-review.length,total:bank.length,breakdown,review};
+export function scorePlacement(input){
+ if(!input||input.version!==placementVersion||!Array.isArray(input.answers)||input.answers.length!==bank.length)throw new Error('Invalid placement submission');
+ const answers=Array.from(input.answers);
+ let time=0;
+ for(let i=0;i<answers.length;i++){
+  const a=answers[i];
+  if(!a||a.id!==i+1||!Number.isInteger(a.elapsedMs)||a.elapsedMs<0||a.elapsedMs>durationMs||(a.choice!==null&&(!Number.isInteger(a.choice)||a.choice<0||a.choice>=bank[i][3].length)))throw new Error('Invalid placement response');
+  time+=a.elapsedMs;
+ }
+ if(time>durationMs)throw new Error('Time limit exceeded');
+ const rows=bank.map((q,i)=>{const a=answers[i];const correct=a.choice===q[4];return {id:i+1,difficulty:q[0],topic:q[1],correct,answered:a.choice!==null,points:questionPoints(q[0],a.elapsedMs,correct),max:questionPoints(q[0],0,true),elapsedMs:a.elapsedMs};});
+ const aggregate=(items,label)=>({label,correct:items.filter(r=>r.correct).length,total:items.length,points:items.reduce((s,r)=>s+r.points,0),max:items.reduce((s,r)=>s+r.max,0)});
+ const difficulty=Object.keys(levels).map(key=>({key,...aggregate(rows.filter(r=>r.difficulty===key),levels[key].label)}));
+ const breakdown=Object.entries(topics).filter(([key])=>rows.some(r=>r.topic===key)).map(([key,label])=>aggregate(rows.filter(r=>r.topic===key),label));
+ const {points,max,correct}=aggregate(rows,'Tổng');
+ const percent=points/max*100;
+ // Provisional practice group, with accuracy safeguards independent of speed.
+ const group=percent>=70&&difficulty[0].correct>=7&&difficulty[1].correct>=7&&difficulty[2].correct>=6?'advanced':percent>=40&&difficulty[0].correct>=6&&difficulty[1].correct>=4?'core':'foundation';
+ const review=bank.flatMap((q,i)=>rows[i].correct?[]:[{id:i+1,prompt:q[2],selected:answers[i].choice===null?null:q[3][answers[i].choice],answer:q[3][q[4]],explanation:q[5]}]);
+ return {version:placementVersion,correct,total:bank.length,answered:rows.filter(r=>r.answered).length,points,max,percent:Math.round(percent*10)/10,group,difficulty,breakdown,review,rows};
 }
