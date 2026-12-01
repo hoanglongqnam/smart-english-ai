@@ -4,8 +4,18 @@
 .bubble:after{content:"";position:absolute;bottom:-6px;right:17px;width:12px;height:12px;background:#f7f3ff;border-radius:2px;transform:rotate(45deg)}
 .launcher{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:none!important;color:#33225e!important;border:0!important;border-radius:20px!important;box-shadow:none!important;padding:0!important;margin:0!important;touch-action:none;cursor:grab;line-height:1.2;min-height:42px}
 .launcher:active{cursor:grabbing}.launcher:focus-visible,.sizeButton:focus-visible,.panel button:focus-visible,.panel input:focus-visible{outline:3px solid #8051d4;outline-offset:3px}
-.model{position:relative;display:block;width:100%;height:174px;pointer-events:none}.canvasHost,.fallback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.fallback{filter:drop-shadow(0 9px 11px #6550bc30);animation:mascotBob 5s ease-in-out infinite}
+.model{position:relative;display:block;width:100%;height:174px;pointer-events:none;isolation:isolate}.canvasHost,.fallback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+/* Soft energy aura: confined to the mascot's existing hitbox, behind the model.
+   Warm gold and cool teal separate the robot from the lavender homepage. */
+.energyAura{position:absolute;inset:7% 3% 5%;z-index:0;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse at 50% 53%,#0d596b50 0%,#0d9e9960 30%,#34dfce50 45%,#ffd16b65 59%,transparent 74%);animation:mascotAuraBreathe 4.8s ease-in-out infinite}
+.energyAura:before,.energyAura:after{content:"";position:absolute;pointer-events:none;border-radius:50%;inset:18% 5% 13%;border:1px solid #0ca89d52;box-shadow:0 0 11px #16cdbb60,inset 0 0 8px #ffd68b50;transform:rotate(-17deg)}
+.energyAura:after{inset:31% 0% 25%;border-color:#fff3c7c7;box-shadow:0 0 8px #ff9a37a0,0 0 14px #ffe09b80;transform:rotate(15deg)}
+.energySparkles{position:absolute;inset:0;z-index:2;pointer-events:none}
+.energySparkles:before,.energySparkles:after{content:"";position:absolute;width:9%;aspect-ratio:1;clip-path:polygon(50% 0%,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0% 50%,39% 39%);background:#fff0ad;left:13%;top:24%;opacity:.78;animation:mascotEnergyShimmer 4.8s ease-in-out infinite}
+.energySparkles:after{left:auto;right:9%;top:67%;width:7%;background:#b2fff0;animation-delay:-2.4s}
+@keyframes mascotAuraBreathe{0%,100%{opacity:.72;transform:scale(.97)}50%{opacity:1;transform:scale(1.025)}}
+@keyframes mascotEnergyShimmer{0%,100%{opacity:.48;transform:scale(.78)}50%{opacity:.95;transform:scale(1.1)}}
+.fallback{filter:drop-shadow(0 6px 8px #163d4650);animation:mascotBob 5s ease-in-out infinite}
 @keyframes mascotBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .name{position:relative;font-size:11px;font-weight:800;color:#4f2ab5;background:#fff;border:1px solid #e9e0ff;padding:6px 9px;border-radius:99px;box-shadow:0 3px 14px #6645c624}
 .sizeButton{position:absolute;right:0;bottom:0;display:grid!important;place-items:center;width:27px;height:27px;padding:0!important;margin:0!important;color:#5439a4!important;background:#fff!important;border:1px solid #e2d7fc!important;border-radius:50%!important;font-size:18px!important;line-height:1;box-shadow:0 3px 10px #6550bc20;cursor:pointer}
@@ -26,4 +36,4 @@
 .panel .composer input{min-width:0;flex:1;width:auto;background:white;color:#30234f;border:1px solid #cbb9eb;border-radius:13px;padding:11px;font-size:14px}
 .panel .composer button{min-height:41px;margin:0!important;padding:9px 13px!important;border-radius:13px!important;background:#6942d2;color:white;font-size:14px}
 @media(max-width:620px){.widget{width:112px;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}.model{height:124px}.bubble{padding:7px;font-size:10px}.bubble strong{font-size:10px}.name{font-size:10px;padding:5px 6px}.sizeButton{width:23px;height:23px;right:-3px;bottom:-3px}.mini .sizeButton{right:5px;bottom:6px}.panel{right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-height:min(560px,calc(100dvh - 16px));border-radius:20px}.messages{height:180px;flex-basis:180px}.mini{width:104px}}
-@media(prefers-reduced-motion:reduce){.fallback{animation:none}}
+@media(prefers-reduced-motion:reduce){.fallback,.energyAura,.energySparkles:before,.energySparkles:after{animation:none}}
