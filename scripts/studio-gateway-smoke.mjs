@@ -7,6 +7,7 @@ import {browserAcceptance} from './browser-acceptance.mjs';
 import {sharedEngineSchemaLab} from './shared-engine-schema-lab.mjs';
 import {sharedEngineGatewayLab} from './shared-engine-gateway-lab.mjs';
 import {sharedEngineConcurrencyLab} from './shared-engine-concurrency-lab.mjs';
+import {sharedEngineAcceptance} from './shared-engine-acceptance.mjs';
 import {createAttemptService} from '../src/modules/missions/attempt-service.mjs';
 import {summarizeObjectiveEvidence} from '../src/modules/mastery/objective-evidence.mjs';
 import {createRecallReviewService,FSRS_TARGET} from '../src/modules/mastery/recall-review-contract.mjs';
@@ -230,6 +231,8 @@ try{
   if(checked.status!==200||checked.data.id!==user.id||checked.data.is_anonymous!==false)return null;
   return {userId:user.id,sessionId:user.session,isAnonymous:false};
  }});
+
+ await sharedEngineAcceptance(admin,{dbUrl,browserLearner:sharedBrowserStudent,gardenLearner:sharedGardenStudent,raceLearner:sharedRaceStudent});
 
  await admin`update private.content_sources set rights_status='rejected' where id=${source}`;
  assert.deepEqual(await reviewService(learning)(request),repeated[0]);
