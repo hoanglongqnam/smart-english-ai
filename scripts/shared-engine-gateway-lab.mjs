@@ -2,8 +2,11 @@
 // The candidate schema is deliberately not installed in the real app yet.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {recallTarget} from '../src/modules/shared-learning/identity-contract.mjs';
+import {recallTarget,RECALL_POLICIES} from '../src/modules/shared-learning/identity-contract.mjs';
+import {createSharedRecallReviewService} from '../src/modules/shared-learning/recall-policy.mjs';
+import {createRecallPostgresStore} from '../src/modules/mastery/recall-postgres-store.mjs';
 const ddl=readFileSync(new URL('../supabase/drafts/shared_engine_gateway.sql',import.meta.url),'utf8');
+const recallDDL=readFileSync(new URL('../supabase/drafts/shared_engine_recall_store.sql',import.meta.url),'utf8');
 export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,reviewer,exerciseId,peerSession,stamp}){
  assert.ok(['127.0.0.1','localhost'].includes(dbUrl.hostname));
  assert.ok(!process.env.VERCEL,'lab only');
@@ -11,6 +14,7 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
  const [beforeRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  await assert.rejects(admin.begin(async tx=>{
   await tx.unsafe(ddl);
+  await tx.unsafe(recallDDL);
   // Supabase's local database owner can grant this role to the existing
   // restricted test login but is not necessarily allowed to SET ROLE itself.
   // Grant SET only to the current local owner in this rollback-only transaction.
@@ -43,6 +47,45 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   await tx`insert into private.exercise_vocabulary_mappings(exercise_id,entry_id,entry_version,reviewer_id,review_note)
    values(${exerciseId},${entryId},1,${reviewer.id},'Synthetic mapping only')`;
   assert.deepEqual(await asLearning(q=>target(q)),{kind:'vocabulary',entryId,version:1});
+  // One existing card/event store and pinned provider; no legacy card copying.
+  const now='2026-01-01T00:00:00.000Z';
+  const fresh={dueAt:now,lastReviewAt:null,stability:0,difficulty:0,elapsedDays:0,scheduledDays:0,reps:0,lapses:0,learningSteps:0,state:0};
+  const createCard=async(q,user)=>(await q`insert into private.recall_cards(learner_id,vocabulary_entry_id,vocabulary_entry_version,scheduler,data)
+   values(${user.id},${entryId},1,${RECALL_POLICIES.exercise},${JSON.stringify(fresh)}::text::jsonb) returning id`)[0].id;
+  const cardId=await createCard(tx,peer);
+  await assert.rejects(tx.savepoint(q=>createCard(q,peer)),e=>e.code==='23505');
+  await assert.rejects(tx.savepoint(q=>q`update private.recall_cards set vocabulary_entry_version=2 where id=${cardId}`),e=>e.code==='55000');
+  await denied(q=>q`select * from private.recall_cards`,'42501');
+  const review= (q,user=peer,instant=now)=>createSharedRecallReviewService(RECALL_POLICIES.exercise,{
+   verifyActor:async()=>({learnerId:user.id,sessionId:user.session}),store:createRecallPostgresStore(q),clock:()=>instant});
+  const request={cardId,reviewId:crypto.randomUUID(),expectedRevision:0,rating:3};
+  await denied(q=>review(q,learner)(request),'42501');
+  await denied(q=>review(q,{...peer,session:learner.session})(request),'42501');
+  const receipt=await asLearning(q=>review(q)(request));
+  assert.equal(receipt.dueAt,'2026-01-01T00:10:00.000Z');
+  assert.deepEqual(await asLearning(q=>review(q,peer,receipt.dueAt)(request)),receipt);
+  const later={cardId,reviewId:crypto.randomUUID(),expectedRevision:1,rating:3};
+  await assert.rejects(asLearning(q=>review(q)({...request,rating:4})),/review conflict/);
+  const legacy=new Error('legacy fixture rollback');
+  await assert.rejects(tx.savepoint(async q=>{
+   await q`insert into public.profiles(user_id) values(${peer.id}) on conflict(user_id) do nothing`;
+   await q`insert into private.fsrs_cards(user_id,word_id,due_on,stability,difficulty,reviews,last_review_on)
+    values(${peer.id},${entryId},'2026-01-03',2.3065,2.11810397,1,'2026-01-01')`;
+   await denied(r=>review(r,peer,receipt.dueAt)(later),'55000',q);
+   throw legacy;
+  }),e=>e===legacy);
+  // An existing mapped exercise card for learner already has real reviews.
+  // A proposed vocabulary card must not silently overwrite/duplicate them.
+  const legacyExercise=new Error('legacy exercise fixture rollback');
+  await assert.rejects(tx.savepoint(async q=>{
+   const [{id:oldId}]=await q`select id from private.recall_cards where learner_id=${learner.id} and exercise_id=${exerciseId}`;
+   await denied(r=>review(r,learner)({cardId:oldId,reviewId:crypto.randomUUID(),expectedRevision:2,rating:3}),'55000',q);
+   const proposedId=await createCard(q,learner);
+   await denied(r=>review(r,learner)({...request,cardId:proposedId}),'55000',q);
+   throw legacyExercise;
+  }),e=>e===legacyExercise);
+  const [recallCounts]=await tx`select revision,(select count(*)::int from private.recall_review_events where card_id=${cardId}) as events from private.recall_cards where id=${cardId}`;
+  assert.deepEqual(recallCounts,{revision:1,events:1});
   // Real existing learning_prepare/commit functions, not a parallel scorer.
   const prepare=async(q,revision,key,response)=>(await q`select private.learning_prepare(${peer.id}::uuid,${peer.session}::uuid,${peerSession}::uuid,${revision}::integer,${key}::uuid,${response}::text) as result`)[0].result;
   const commit=async(q,revision,key,response,exercise,correct)=>(await q`select private.learning_commit(${peer.id}::uuid,${peer.session}::uuid,${peerSession}::uuid,${revision}::integer,${key}::uuid,${response}::text,${exercise}::uuid,${correct}::boolean,'deterministic-v1') as result`)[0].result;
@@ -52,6 +95,8 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   await assert.rejects(tx.savepoint(async q=>{
    await q`update private.vocabulary_entries set review_status='retired' where id=${entryId}`;
    await denied(r=>target(r),'55000',q);
+   await denied(r=>review(r,peer,receipt.dueAt)(later),'55000',q);
+   assert.deepEqual(await asLearning(r=>review(r)(request),q),receipt);
    throw retired;
   }),e=>e===retired);
   const k1=crypto.randomUUID(),r1='turn-left';
@@ -87,15 +132,20 @@ export async function sharedEngineGatewayLab(admin,{dbUrl,learner,peer,author,re
   // Revocation denies even replay; no new reward or direct grant.
   await tx`delete from private.user_roles where user_id=${peer.id} and role='student'`;
   await denied(q=>commit(q,1,k2,r2,p2.exerciseId,false),'42501');
+  await denied(q=>review(q)(request),'42501');
   throw rollback;
  }),e=>e===rollback);
  const [after]=await admin`select to_regprocedure('private.shared_mission_recall_target(uuid,uuid,uuid)') is null as gateway_rolled_back,
+  not exists(select 1 from information_schema.columns where table_schema='private' and table_name='recall_cards' and column_name='vocabulary_entry_id') as recall_ddl_rolled_back,
+  (select count(*)::int from private.recall_cards where learner_id=${peer.id}) as recall_cards,
+  (select count(*)::int from private.recall_review_events where learner_id=${peer.id}) as recall_events,
   (select revision from private.mission_sessions where id=${peerSession}) as revision,
   (select count(*)::int from private.exercise_attempts where session_id=${peerSession}) as attempts,
   (select count(*)::int from private.reward_ledger where user_id=${peer.id} and source_kind='mission_completion_v1') as rewards,
   exists(select 1 from private.user_roles where user_id=${peer.id} and role='student') as role_restored`;
- assert.deepEqual(after,{gateway_rolled_back:true,revision:0,attempts:0,rewards:0,role_restored:true});
+ assert.deepEqual(after,{gateway_rolled_back:true,recall_ddl_rolled_back:true,recall_cards:0,recall_events:0,revision:0,attempts:0,rewards:0,role_restored:true});
  const [afterRole]=await admin`select pg_has_role(session_user,'smart_english_learning_gateway','SET') as can_set`;
  assert.deepEqual(afterRole,beforeRole,'temporary test role membership must roll back');
  console.log('Shared engine 04A draft: owned mapped target, retirement, restricted role, atomic mission ledger projection, conflict rollback, exact replay and revocation PASS');
+ console.log('Shared engine 04B draft: existing recall store vocabulary identity, pinned provider, legacy history HOLD, retirement, replay and rollback PASS');
 }
