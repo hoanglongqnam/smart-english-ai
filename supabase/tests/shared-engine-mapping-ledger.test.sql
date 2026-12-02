@@ -1,0 +1,16 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(10);
+select has_table('private','exercise_vocabulary_mappings','reviewed mapping installed by fresh replay');
+select ok((select relrowsecurity from pg_class where oid='private.exercise_vocabulary_mappings'::regclass),'mapping RLS');
+select ok(not has_table_privilege('anon','private.exercise_vocabulary_mappings','SELECT'),'anonymous mapping read denied');
+select ok(not has_table_privilege('authenticated','private.exercise_vocabulary_mappings','INSERT'),'client mapping write denied');
+select ok(not has_table_privilege('service_role','private.exercise_vocabulary_mappings','UPDATE'),'service role direct update denied');
+select ok(not has_table_privilege('smart_english_learning_gateway','private.exercise_vocabulary_mappings','SELECT'),'no gateway read yet');
+select ok(not has_function_privilege('authenticated','private.reconcile_mission_reward(uuid)','EXECUTE'),'client cannot reconcile reward');
+select ok(not has_function_privilege('smart_english_learning_gateway','private.reconcile_mission_reward(uuid)','EXECUTE'),'no gateway reward grant');
+select ok((select not prosecdef from pg_proc where oid='private.reconcile_mission_reward(uuid)'::regprocedure),'operator reconciliation invoker');
+select ok(exists(select 1 from pg_trigger where tgrelid='private.exercise_vocabulary_mappings'::regclass and tgname='immutable_exercise_vocabulary_mapping' and not tgisinternal and tgenabled='O'),'mapping immutable');
+select * from finish();
+rollback;

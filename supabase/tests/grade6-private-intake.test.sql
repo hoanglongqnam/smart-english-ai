@@ -1,0 +1,15 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(9);
+select ok(to_regclass('private.grade6_intake_drafts') is not null,'private grade 6 staging exists');
+select ok((select relrowsecurity from pg_class where oid='private.grade6_intake_drafts'::regclass),'RLS enabled');
+select ok(not has_table_privilege('anon','private.grade6_intake_drafts','SELECT'),'anon denied');
+select ok(not has_table_privilege('authenticated','private.grade6_intake_drafts','SELECT'),'student denied');
+select ok(not has_table_privilege('service_role','private.grade6_intake_drafts','SELECT'),'service role denied');
+select ok(not has_table_privilege('smart_english_studio_gateway','private.grade6_intake_drafts','SELECT'),'studio gateway denied');
+select ok(not has_table_privilege('smart_english_learning_gateway','private.grade6_intake_drafts','SELECT'),'learning gateway denied');
+select ok(not has_table_privilege('authenticated','private.grade6_intake_drafts','INSERT'),'browser cannot insert');
+select is((select count(*)::integer from private.grade6_intake_drafts),0,'no live questions committed to migration');
+select * from finish();
+rollback;

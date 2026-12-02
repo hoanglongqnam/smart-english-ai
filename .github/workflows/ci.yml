@@ -14,11 +14,18 @@ env:
 jobs:
   contracts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Cold runner audio tool installation can exceed five minutes.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Generate and verify original Listening lab audio
+        run: |
+          bash scripts/install-audio-ci-deps.sh
+          bash scripts/generate-listening-audio.sh
+      - name: Check integration script syntax
+        run: find scripts -type f -name '*.mjs' -print0 | xargs -0 -r -n1 node --check
       - run: node --test tests/*.test.mjs
   app:
     runs-on: ubuntu-24.04
@@ -27,6 +34,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Generate and verify original Listening lab audio
+        run: |
+          bash scripts/install-audio-ci-deps.sh
+          bash scripts/generate-listening-audio.sh
       - name: Install reviewed candidate dependencies
         run: |
           node -v
@@ -48,9 +59,22 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3000/ | grep -q 'Foundation'
+          curl -fsS http://127.0.0.1:3000/ | grep -q 'English Quest'
           curl -fsS http://127.0.0.1:3000/login | grep -q 'chưa được mở'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/today)" = 307
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/learn)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/reading-lab)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/reading-assessment)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/vocabulary-studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/listening-studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/writing-studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/speaking-studio)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/companion)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/roleplay)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/engagement)" = 404
+          curl -fsS http://127.0.0.1:3000/listening-lab/meeting.ogg -o /tmp/meeting-served.ogg
+          cmp public/listening-lab/meeting.ogg /tmp/meeting-served.ogg
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -58,6 +82,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Generate and verify original Listening lab audio
+        run: |
+          bash scripts/install-audio-ci-deps.sh
+          bash scripts/generate-listening-audio.sh
       - run: |
           npm ci
           npx --no-install supabase --version
@@ -76,9 +104,15 @@ jobs:
           cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
       - name: Verify committed publication lifecycle migration
         run: |
-          git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
+          git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
           test "$(find supabase/migrations -maxdepth 1 -name '*_publication_lifecycle.sql' | wc -l)" -eq 1
-          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
+
+          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
+      - name: Verify committed Studio gateway migration
+        run: |
+          git ls-files --error-unmatch supabase/migrations/20261130113923_studio_gateway.sql
+          test "$(find supabase/migrations -maxdepth 1 -name '*_studio_gateway.sql' | wc -l)" -eq 1
+          cmp supabase/drafts/studio_gateway.sql supabase/migrations/20261130113923_studio_gateway.sql
       - name: Generate or verify Garden candidate migration
         run: bash scripts/generate-garden-migration.sh
       - name: Upload CLI-generated Garden migration for review
@@ -88,7 +122,63 @@ jobs:
           path: bootstrap-output/migrations/*_daily_vocabulary_garden.sql
           retention-days: 7
           if-no-files-found: error
+
+      - name: Generate or verify shared-engine candidate migration
+        run: bash scripts/generate-shared-engine-migration.sh
+      - name: Export exact shared-engine migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-shared-engine-migration
+          path: bootstrap-output/migrations/*_shared_engine_mapping_ledger.sql
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate or verify integrated shared-engine migration
+        run: bash scripts/generate-shared-engine-integration.sh
+      - name: Export exact integrated migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-shared-engine-integration
+          path: bootstrap-output/migrations/*_shared_engine_integration.sql
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate or verify Reading Catalog migration
+        run: bash scripts/generate-reading-catalog-migration.sh
+      - name: Export exact Reading Catalog migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-reading-catalog-migration
+          path: bootstrap-output/migrations/*_reading_catalog.sql
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate or verify Reading Assessment migration
+        run: bash scripts/generate-reading-assessment-migration.sh
+      - name: Export exact Reading Assessment migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-reading-assessment-migration
+          path: bootstrap-output/migrations/*_reading_assessment.sql
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate or verify Grade 6 private intake migration
+        run: bash scripts/generate-grade6-private-intake-migration.sh
+      - name: Export exact private intake migration for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-grade6-private-intake-migration
+          path: bootstrap-output/migrations/*_grade6_private_intake.sql
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate or verify Grade 6 owner quick publish migration
+        run: bash scripts/generate-grade6-owner-quick-publish-migration.sh
+      - name: Export exact owner quick publish migration
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-grade6-owner-quick-publish-migration
+          path: bootstrap-output/migrations/*_grade6_owner_quick_publish.sql
+          retention-days: 7
+          if-no-files-found: error
       - name: Start isolated local stack
+        id: local_stack
         run: |
           npx --no-install supabase start --help
           npx --no-install supabase start > /tmp/supabase-start.log 2>&1 || { tail -n 60 /tmp/supabase-start.log; exit 1; }
@@ -98,10 +188,27 @@ jobs:
           npx --no-install supabase db reset
           npx --no-install supabase test db --help
           npx --no-install supabase test db
+      - name: Inspect local schema and migration history
+        run: |
+          test ! -e supabase/.temp/project-ref
+          npx --no-install supabase migration list --help
+          npx --no-install supabase migration list --local
+          npx --no-install supabase db advisors --help
+          npx --no-install supabase db advisors --local --type all --fail-on none
       - name: Auth and REST boundary
         run: node scripts/auth-smoke.mjs
+      - name: Grade 6 private intake transaction acceptance
+        run: node scripts/grade6-private-intake-smoke.mjs
+      - name: Grade 6 owner quick publish transaction acceptance
+        run: |
+          node scripts/grade6-owner-quick-publish-smoke.mjs
+          npx --no-install supabase db reset
+      - name: Install pinned Chromium browser
+        run: npx --no-install playwright-core install --with-deps chromium
+      - name: Integrated Studio, Learning gateways and authenticated Chromium
+        run: node scripts/studio-gateway-smoke.mjs
       - name: Stop local stack
-        if: always()
+        if: always() && (steps.local_stack.outcome == 'success' || steps.local_stack.outcome == 'failure' || steps.local_stack.outcome == 'cancelled')
         run: npx --no-install supabase stop --help && npx --no-install supabase stop
   release-gate:
     needs: [contracts,app,database]
@@ -130,10 +237,24 @@ jobs:
           cmp supabase/drafts/content_studio_core.sql supabase/migrations/20261130111311_content_studio_core.sql
           test ! -e supabase/migrations/20261130105236_curriculum_core.sql
           test ! -e supabase/migrations/20261130110558_content_studio_core.sql
-          git ls-files --error-unmatch supabase/migrations/20261130111628_publication_lifecycle.sql
-          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130111628_publication_lifecycle.sql
+
+          git ls-files --error-unmatch supabase/migrations/20261130112538_publication_lifecycle.sql
+          cmp supabase/drafts/publication_lifecycle.sql supabase/migrations/20261130112538_publication_lifecycle.sql
+          test ! -e supabase/migrations/20261130111628_publication_lifecycle.sql
+          git ls-files --error-unmatch supabase/migrations/20261130113923_studio_gateway.sql
+          cmp supabase/drafts/studio_gateway.sql supabase/migrations/20261130113923_studio_gateway.sql
+          echo 'Batch 01 candidate gate; phase acceptance and hosted migration require separate review.'
           test "$(find supabase/migrations -maxdepth 1 -name '*_daily_vocabulary_garden.sql' | wc -l)" -eq 1
           garden_migration=$(find supabase/migrations -maxdepth 1 -name '*_daily_vocabulary_garden.sql' -print -quit)
           git ls-files --error-unmatch "$garden_migration"
           cmp supabase/drafts/daily_vocabulary_garden.sql "$garden_migration"
           echo 'Garden gate; hosted migration and publication require separate approval.'
+          test "$(find supabase/migrations -maxdepth 1 -name '*_shared_engine_mapping_ledger.sql' | wc -l)" -eq 1 || { echo 'HOLD: commit the reviewed CLI-generated shared-engine migration artifact'; exit 1; }
+          shared_migration=$(find supabase/migrations -maxdepth 1 -name '*_shared_engine_mapping_ledger.sql' -print -quit)
+          git ls-files --error-unmatch "$shared_migration"
+          cmp supabase/drafts/shared_engine_mapping_ledger.sql "$shared_migration"
+          bash scripts/generate-shared-engine-integration.sh --verify-only
+          bash scripts/generate-reading-catalog-migration.sh --verify-only
+          bash scripts/generate-reading-assessment-migration.sh --verify-only
+          bash scripts/generate-grade6-private-intake-migration.sh --verify-only
+          bash scripts/generate-grade6-owner-quick-publish-migration.sh --verify-only

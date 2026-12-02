@@ -1,0 +1,16 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(10);
+select ok((select relrowsecurity from pg_class where oid='private.recall_cards'::regclass),'recall cards enable RLS');
+select ok((select relrowsecurity from pg_class where oid='private.recall_review_events'::regclass),'review events enable RLS');
+select ok(not has_table_privilege('anon','private.recall_cards','SELECT'),'anon cannot read cards');
+select ok(not has_table_privilege('authenticated','private.recall_review_events','SELECT'),'authenticated cannot read events directly');
+select ok(not has_table_privilege('service_role','private.recall_review_events','INSERT'),'service role has no direct insert');
+select ok(not has_function_privilege('anon','private.recall_read(uuid,uuid,uuid,uuid)','EXECUTE'),'anon cannot execute read gateway');
+select ok(not has_function_privilege('authenticated','private.recall_commit(uuid,uuid,integer,jsonb,jsonb)','EXECUTE'),'authenticated cannot execute write gateway');
+select ok(has_function_privilege('smart_english_learning_gateway','private.recall_read(uuid,uuid,uuid,uuid)','EXECUTE'),'restricted gateway can read');
+select ok(has_function_privilege('smart_english_learning_gateway','private.recall_commit(uuid,uuid,integer,jsonb,jsonb)','EXECUTE'),'restricted gateway can commit');
+select ok(exists(select 1 from pg_trigger where tgrelid='private.recall_review_events'::regclass and tgname='recall_review_immutable' and not tgisinternal and tgenabled='O'),'event immutability trigger enabled');
+select * from finish();
+rollback;

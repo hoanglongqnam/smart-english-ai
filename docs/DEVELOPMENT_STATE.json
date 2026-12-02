@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "repository": "hoanglongqnam/smart-english-ai",
+  "branch": "feat/learning-slice-batch-01",
+  "pullRequest": 6,
+  "batch": "03",
+  "mode": "lab-only",
+  "maxFixes": 3,
+  "completed": [
+    {
+      "id": "01B.gapped-text",
+      "sha": "ffa3f7d73155aa83d130fa1dc575a79f0811bafc",
+      "ciRunId": 46437290755,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.controller-v1",
+      "sha": "2dcea89f50b7bcd7a085e52ffbfa7c7430f4a973",
+      "ciRunId": 46440153316,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.reading-comprehension",
+      "sha": "1983f9ce383ebc37c7ac701f084207bd4a1d1d12",
+      "ciRunId": 46441707307,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.controller-v2-v3-isolated",
+      "sha": "2cde547c96cf21345f765d5edd5d2554d2978d5e",
+      "ciRunId": 46442044593,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "01B.controller-integration",
+      "sha": "25d9e9d76c2ccfed57fdebce782c6b3e75f7fd91",
+      "ciRunId": 46443715326,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05A.mastery-evidence-core",
+      "sha": "37112b2cbd8ece309c26c7fdb4dc0def99e215a1",
+      "ciRunId": 46446651745,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05A.mastery-evidence-adapter",
+      "sha": "632b0103eac8c850a5e302833d4ee1f5eb5c1fd2",
+      "ciRunId": 46449040405,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05B.adaptive-planner",
+      "sha": "b22c0dbb64c9f3f7f242fbfd31808c21748afdc4",
+      "ciRunId": 46450168344,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05C.fsrs-contract",
+      "sha": "2864cd2de718416f1edbd57c566488d8db584e71",
+      "ciRunId": 46451568431,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05C.fsrs-provider-integration",
+      "sha": "1dae2d20be1ef6b8050c959f4d5619bbdda58d4a",
+      "ciRunId": 46458496781,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05D.ips-experimental",
+      "sha": "d4f4c606744f797ac1e46729d24a266e5bc1861a",
+      "ciRunId": 46459470481,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "05E.integration-review",
+      "sha": "eb411e736f7024fc51bf254e8427fec2162c096a",
+      "ciRunId": 46462097959,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06A.world-foundation-contract",
+      "sha": "e65cd771bf69797c90f5995538f5ecc6543ce678",
+      "ciRunId": 46467177963,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06A.three-provider",
+      "sha": "f296e9d542ec54fd1dbe91f290044d178f9ff15a",
+      "ciRunId": 46469791168,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06B.hoi-an-world",
+      "sha": "ec58b2dbcc43dd70cc41e1d84baf0e6ec5e6e751",
+      "ciRunId": 46471117545,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06C.navigation-npc",
+      "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
+      "ciRunId": 46553992558,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06D.mission-equivalence",
+      "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
+      "ciRunId": 46553992558,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "06E.mobile-performance",
+      "sha": "69ad4b74062edeefbf487cae1af7e70ccec4f452",
+      "ciRunId": 46553992558,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.identity-contract",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.recall-policy",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.mapping-ledger",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.gateway-integration",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "shared-engine.acceptance",
+      "sha": "5e55cd7111a5ef93694754d5fa1114d6497a0c26",
+      "ciRunId": 46572226917,
+      "gate": "PASS_LAB"
+    },
+    {
+      "id": "07A.reading-vocabulary",
+      "sha": "8949610328bed04463f9528597cfbce57013d70d",
+      "ciRunId": 46593994635,
+      "gate": "PASS_LAB"
+    }
+  ],
+  "active": {
+    "id": "07A.integration-review",
+    "status": "candidate",
+    "fixes": 0
+  },
+  "queue": [
+    {
+      "id": "07B.listening",
+      "scope": "Authorized original audio and accessible transcript, independent vs supported evidence; no external AI provider required."
+    },
+    {
+      "id": "07C.writing",
+      "scope": "Original writing tasks and explicit rubrics, draft feedback boundary; no unsupported automatic proficiency scoring."
+    },
+    {
+      "id": "07D.speaking",
+      "scope": "Speaking rubric and privacy-safe local/consented practice contract; real speech/AI provider deferred to Phase 08."
+    },
+    {
+      "id": "07E.learning-integration",
+      "scope": "Trusted catalog/clearance assembly, adaptive planner, FSRS learner review, ownership and API performance; IPS remains experimental and not a score."
+    },
+    {
+      "id": "07F.integration-review",
+      "scope": "Integrated lab regression, 2D equivalence, accessibility, performance, security and pedagogy review evidence; preserve human gates."
+    },
+    {
+      "id": "03.closeout",
+      "scope": "Manual Batch 03 closeout; no Batch 04 or hosted release without Owner GO.",
+      "manualGate": true
+    }
+  ],
+  "hold": null
+}

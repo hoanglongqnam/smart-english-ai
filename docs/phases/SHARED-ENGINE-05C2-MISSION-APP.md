@@ -1,0 +1,11 @@
+# Shared Engine 05C2 — existing Mission app, local shared pilot
+Verified PR25 6c3756f1f47a9e2acd14749f94e2e587cdbff711, CI 46569439761 attempt 1 PASS 4/4, 165 contracts, 269 pgTAP, full prior labs, real authenticated Garden browser and committed concurrency PASS.
+
+Route existing submitAttempt through source-bound Mission adapter for the same single server-selected local Garden learner, only with additional explicit Mission opt-in. Reuse verified actor, restricted connection and existing receipt/scoring/UI; same 2D/3D form, no client flag or request-controlled user ID; return original safe attempt receipt, not raw FSRS data. Non-selected learners keep existing path. No fallback on errors once selected, including unmapped or unprovisioned exercises. Both loopback endpoints, local test, exact login, no Vercel remain required. Add config contract test.
+
+Extend prior authenticated production browser fixture: separate reviewed exercise versions/mission for pilot to avoid conflicting with previous concurrency fixtures; after five Garden answers map two actual selected reviewed words, use original Mission forms 3D context loss/retry, submit, reload into 2D and complete. Assert two attempts/evidence/bindings, exactly five cards and seven reviews, matching card IDs/revision 2, zero legacy reviews, one source reward and one projected point, garden growth still one, logout. Projection enabled only in disposable CI test and disabled in finally; not activated by the app or migration. Prior nonpilot regression and independent concurrency checks retained. No hosted writes, migration changes or production enablement.
+
+Remaining gates: full source enforcement, reviewed catalog/legacy history and stale Garden recovery policy, rollout/rollback readiness, combined PR6 acceptance. Phase07 HOLD. New exact-head CI required.
+
+## CI #86 repair
+CI 46570191076 attempt 1, exact HEAD 36e7f8469bbb5e33decedaed61b36cae50dbf156: contracts PASS, fresh database 269 pgTAP PASS, app lint and browser script import failed on the same over-escaped regex at line 445. Reuse the existing valid Mission URL regex for the pilot page; add early node --check for all integration scripts to contracts job. No assertion removed, no SQL/runtime policy change. New exact-head CI must pass before acceptance.

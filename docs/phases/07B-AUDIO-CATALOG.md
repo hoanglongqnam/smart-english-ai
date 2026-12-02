@@ -1,0 +1,9 @@
+# Phase 07B.2A — Audio catalog projection candidate
+Baseline 3d179276 / CI #111 PASS 4/4; PR #6 fast-forwarded. Master Plan unchanged.
+
+Implement server-side projection with immutable audio and transcript revision identities, content-addressed private media keys, digest-bound rights decision and explicit learner allowlist. Initial allowed formats MP3, Ogg, WAV; proposed limit 20 MB and existing 300 seconds. Synthetic metadata only: no real audio, imported content, TTS or claim of byte verification. The pure adapter is not authorization and must never accept a client snapshot. It does not calculate digests or prove an approval. Only a restricted, verified catalog reader may call it.
+
+## Next gate 07B.2B
+Audit existing publication, review, availability, role and session boundaries. Listening transcript must not be put in existing publicly readable publication body or any public Storage object. Use additive private immutable metadata, review identity bound to both audio and transcript digests, verified independent reviewer and withdrawal enforcement. Store only private audio under canonical keys; verify actual bytes/digest and MIME through trusted ingestion. Define restricted playback delivery with actor/session and revocation semantics; no arbitrary remote URLs or permanent public links. Exclude transcript, rubric and storage keys from initial learner projection. A transcript access action must persist support before disclosure; until that is possible do not expose transcript. No assessment, media delivery or transcript route in this candidate.
+
+Require real database grants/RLS, fresh replay, owner/session and withdrawal tests, exact integrated CI and later browser playback. No schema or hosted mutation yet. 07B.2 remains incomplete until database/media boundary tested. No main update or deployment.

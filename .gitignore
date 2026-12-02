@@ -18,3 +18,9 @@ test-results/
 bootstrap-output/
 next-env.d.ts
 *.tsbuildinfo
+
+/public/listening-lab/meeting.ogg
+
+/public/listening-lab/school-bus.ogg
+
+/public/speaking-lab/*.ogg

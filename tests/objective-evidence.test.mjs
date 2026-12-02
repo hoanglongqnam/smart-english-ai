@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {summarizeObjectiveEvidence as summarize,MAX_EVIDENCE_ROWS} from '../src/modules/mastery/objective-evidence.mjs';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const scope={learnerId:id(1),objectiveId:id(2)};
+const row=(n,exerciseVersionId=id(3),correct=true,support='independent')=>({attemptId:id(n),...scope,exerciseVersionId,correct,support});
+test('no evidence is unknown, not zero proficiency',()=>{const s=summarize([],scope);assert.equal(s.status,'no-evidence');assert.equal(s.mastery,'unknown');assert.equal(s.coverage.distinctExerciseVersions,0);});
+test('replay and ordering do not inflate or change evidence',()=>{const a=row(4),b=row(5,id(6),false);assert.deepEqual(summarize([a,b,a],scope),summarize([b,a],scope));assert.equal(summarize([a,b,a],scope).uniqueAttempts,2);});
+test('same exercise attempts do not inflate distinct coverage; contradictory answers remain mixed',()=>{const s=summarize([row(4),row(5),row(6,id(3),false)],scope);assert.deepEqual(s.coverage,{distinctExerciseVersions:1,correctOnly:0,incorrectOnly:0,mixed:1});assert.equal(s.counts.independentCorrect,2);assert.equal(s.counts.independentIncorrect,1);});
+test('hinted and assisted answers cannot count as independent success',()=>{const s=summarize([row(4,id(3),true,'hinted'),row(5,id(6),true,'assisted')],scope);assert.equal(s.status,'supported-evidence-only');assert.equal(s.counts.independent,0);assert.equal(s.coverage.distinctExerciseVersions,0);assert.equal(s.counts.hinted,1);assert.equal(s.counts.assisted,1);});
+test('all-correct practice is not proof of transfer or mastery',()=>{const s=summarize([row(4),row(5,id(6))],scope);assert.equal(s.coverage.correctOnly,2);assert.equal(s.mastery,'unknown');assert.equal(s.transfer,'unknown');assert.equal(s.status,'independent-practice-evidence');});
+test('cross-owner, cross-objective and untrusted fields fail closed',()=>{for(const patch of [{learnerId:id(99)},{objectiveId:id(99)},{response:'private answer'},{correct:1},{support:'other'},{attemptId:'bad'}])assert.throws(()=>summarize([{...row(4),...patch}],scope));});
+test('conflicting replay is rejected instead of choosing first or last',()=>assert.throws(()=>summarize([row(4),row(4,id(3),false)],scope),/conflicting/));
+test('scope and bounded input are required',()=>{assert.throws(()=>summarize([],{}));assert.throws(()=>summarize(Array(MAX_EVIDENCE_ROWS+1).fill(row(4)),scope));});

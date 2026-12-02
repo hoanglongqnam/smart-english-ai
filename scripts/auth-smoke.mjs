@@ -1,7 +1,9 @@
 // Isolated local REST Auth + Data API test. No credentials logged.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-const status=JSON.parse(execFileSync('npx',['--no-install','supabase','status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
+import {fileURLToPath} from 'node:url';
+const cli=fileURLToPath(new URL('../node_modules/supabase/dist/supabase.js',import.meta.url));
+const status=JSON.parse(execFileSync(process.execPath,[cli,'status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
 const url=status.API_URL??status.api_url;
 const key=status.PUBLISHABLE_KEY??status.ANON_KEY??status.publishable_key??status.anon_key;
 assert.ok(typeof url==='string'&&/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url),'local stack only');

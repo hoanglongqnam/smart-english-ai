@@ -1,0 +1,14 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(8);
+select ok(to_regprocedure('private.reading_assessment_guard(uuid,uuid,uuid,uuid)') is not null,'reading assessment guard installed by migration');
+select ok(not has_function_privilege('anon','private.reading_assessment_guard(uuid,uuid,uuid,uuid)','EXECUTE'),'anonymous guard denied');
+select ok(not has_function_privilege('authenticated','private.reading_assessment_guard(uuid,uuid,uuid,uuid)','EXECUTE'),'browser guard denied');
+select ok(not has_function_privilege('service_role','private.reading_assessment_guard(uuid,uuid,uuid,uuid)','EXECUTE'),'service role guard denied');
+select ok(not has_function_privilege('smart_english_studio_gateway','private.reading_assessment_guard(uuid,uuid,uuid,uuid)','EXECUTE'),'studio isolated from assessment guard');
+select ok(has_function_privilege('smart_english_learning_gateway','private.reading_assessment_guard(uuid,uuid,uuid,uuid)','EXECUTE'),'restricted server guard available');
+select ok((select prosecdef and proconfig @> array['search_path=pg_catalog'] from pg_proc where oid='private.reading_assessment_guard(uuid,uuid,uuid,uuid)'::regprocedure),'guard fixed search path');
+select ok(not has_table_privilege('smart_english_learning_gateway','private.exercise_attempts','INSERT'),'no direct attempt insert');
+select * from finish();
+rollback;
