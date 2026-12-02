@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {notFound,redirect} from 'next/navigation';
-import {studioEnabled,studioOverview,studioErrorCode,type StudioOverview} from '@/modules/studio/server';
-import {studioAction} from './actions';
+import {studioEnabled,studioOverview,studioErrorCode,grade6QuickStatus,type StudioOverview} from '@/modules/studio/server';
+import {studioAction,grade6QuickPublishAction} from './actions';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 const notices:Record<string,string>={ok:'Đã xử lý yêu cầu.',forbidden:'Bạn không có quyền thực hiện thao tác này.',conflict:'Phiên bản hoặc trạng thái không còn phù hợp. Hãy kiểm tra lại.',invalid:'Dữ liệu chưa hợp lệ.',unavailable:'Content Studio tạm thời chưa sẵn sàng.'};
@@ -13,12 +13,21 @@ export default async function StudioPage({searchParams}:{searchParams:Promise<{s
   if(studioErrorCode(e)==='auth')redirect('/login');
   return <main><h1>Content Studio</h1><p role="alert">{studioErrorCode(e)==='forbidden'?'Bạn không có quyền truy cập.':'Content Studio chưa sẵn sàng.'}</p></main>;
  }
+ const quick=data.role==='admin'?await grade6QuickStatus().catch(()=>null):null;
  const status=(await searchParams).status;
  return <main className="studio">
   <p className="eyebrow">SMART ENGLISH AI · CONTENT STUDIO</p><h1>Biên soạn & kiểm duyệt</h1>
   <p>Vai trò: {data.role==='admin'?'Quản trị viên':'Biên soạn viên'}. Chỉ dùng nội dung tự biên soạn hoặc có quyền sử dụng.</p>
   {status&&Object.hasOwn(notices,status)&&<p className="notice" role="status">{notices[status]}</p>}
   <p><Link className="primary" href="/studio/exercises">Ngân hàng câu hỏi</Link></p>
+  {quick?.enabled&&<section className="tile"><h2>Phát hành nhanh — lớp 6</h2><p>Đã nhập {quick.staged} câu · Đã phát hành {quick.active} câu.</p>
+  {quick.staged===50&&quick.approved===0&&<form action={grade6QuickPublishAction}>
+   <p>Một lần xác nhận của quản trị viên cho cả batch. Không cần người duyệt thứ hai.</p>
+   {quick.rights==='unverified'&&<label>Căn cứ quyền sử dụng nguồn<textarea name="rightsEvidence" required minLength={12} maxLength={500} placeholder="Nguồn tự biên soạn hoặc giấy phép / quyền sử dụng đã xác nhận"/></label>}
+   <label>Ghi chú xác nhận<textarea name="note" required maxLength={500} defaultValue="Quản trị viên xác nhận bộ câu hỏi đã chỉnh lý, đủ điều kiện phát hành."/></label>
+   <label><input type="checkbox" name="confirm" value="yes" required style={{width:'auto'}}/> Tôi xác nhận nội dung, đáp án và có quyền sử dụng nguồn.</label>
+   <button>Phát hành 50 câu Unit 01</button>
+  </form>}{quick.approved>0&&<Link href="/learn">Mở danh sách bài tập</Link>}</section>}
   <section><h2>Tạo phiên bản nháp</h2>
   {data.sources.length===0||data.objectives.length===0?<p>Chưa có nguồn hoặc mục tiêu học tập. Cần thiết lập chương trình trước.</p>:
    <form action={studioAction}>

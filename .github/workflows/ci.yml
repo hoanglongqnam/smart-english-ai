@@ -168,6 +168,15 @@ jobs:
           path: bootstrap-output/migrations/*_grade6_private_intake.sql
           retention-days: 7
           if-no-files-found: error
+      - name: Generate or verify Grade 6 owner quick publish migration
+        run: bash scripts/generate-grade6-owner-quick-publish-migration.sh
+      - name: Export exact owner quick publish migration
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate-grade6-owner-quick-publish-migration
+          path: bootstrap-output/migrations/*_grade6_owner_quick_publish.sql
+          retention-days: 7
+          if-no-files-found: error
       - name: Start isolated local stack
         id: local_stack
         run: |
@@ -190,6 +199,10 @@ jobs:
         run: node scripts/auth-smoke.mjs
       - name: Grade 6 private intake transaction acceptance
         run: node scripts/grade6-private-intake-smoke.mjs
+      - name: Grade 6 owner quick publish transaction acceptance
+        run: |
+          node scripts/grade6-owner-quick-publish-smoke.mjs
+          npx --no-install supabase db reset
       - name: Install pinned Chromium browser
         run: npx --no-install playwright-core install --with-deps chromium
       - name: Integrated Studio, Learning gateways and authenticated Chromium
@@ -244,3 +257,4 @@ jobs:
           bash scripts/generate-reading-catalog-migration.sh --verify-only
           bash scripts/generate-reading-assessment-migration.sh --verify-only
           bash scripts/generate-grade6-private-intake-migration.sh --verify-only
+          bash scripts/generate-grade6-owner-quick-publish-migration.sh --verify-only

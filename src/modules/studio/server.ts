@@ -70,3 +70,16 @@ export async function exerciseStudioOverview(){
  return r;
 }
 export async function executeExerciseStudioCommand(command:unknown){return exerciseCall(command)}
+
+export type QuickPublishStatus={enabled:boolean;staged:number;approved:number;active:number;rights:string|null};
+export async function grade6QuickStatus():Promise<QuickPublishStatus>{
+ if(!studioEnabled())throw new Error('STUDIO_DISABLED');
+ const actor=await verifiedActor(),sql=db();
+ const [{result}]=await sql<{result:QuickPublishStatus}[]>`select private.grade6_quick_status(${actor.userId}::uuid,${actor.sessionId}::uuid) as result`;
+ return result;
+}
+export async function grade6QuickPublish(note:string,evidence:string){
+ if(!studioEnabled())throw new Error('STUDIO_DISABLED');
+ const actor=await verifiedActor(),sql=db();
+ await sql`select private.grade6_quick_publish(${actor.userId}::uuid,${actor.sessionId}::uuid,${note}::text,${evidence}::text)`;
+}

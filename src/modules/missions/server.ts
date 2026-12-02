@@ -22,7 +22,7 @@ function db(){
 export {db as learningDatabase};
 async function actor(){if(!learningEnabled())throw new Error('LEARNING_DISABLED');return verifiedActor()}
 export type MissionSummary={id:string;title:string;version:number;stepCount:number;sessionId:string|null;stepIndex:number;completed:boolean};
-export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null;listeningLab?:boolean;writingLab?:boolean};
+export type MissionState={sessionId:string;title:string;revision:number;stepIndex:number;stepCount:number;completed:boolean;exercise:Exercise|null;passage:string|null;lastCorrect:boolean|null;lastExplanation?:string|null;listeningLab?:boolean;writingLab?:boolean};
 // Server-only candidate. No route or client action exposes this projection.
 export async function objectiveEvidenceSummary(objectiveId:unknown){
  if(!validId(objectiveId))throw new TypeError('invalid objective');
@@ -68,8 +68,9 @@ export async function missionState(id:unknown):Promise<MissionState>{
  const [{result}]=await sql<{result:MissionState}[]>`select private.learning_state(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as result`;
  if(!result||result.sessionId!==id||typeof result.completed!=='boolean'||!Number.isInteger(result.revision)||!Number.isInteger(result.stepIndex)||!Number.isInteger(result.stepCount))throw new Error('LEARNING_RESULT');
  const pilot=await skillPilotSession(a,id);
+ const explanation=result.revision>0?await sql<{value:string|null}[]>`select private.grade6_last_explanation(${a.userId}::uuid,${a.sessionId}::uuid,${id}::uuid) as value`:null;
  return {sessionId:result.sessionId,title:result.title,revision:result.revision,stepIndex:result.stepIndex,stepCount:result.stepCount,completed:result.completed,
- exercise:result.completed?null:parseExercise(result.exercise),passage:result.completed?null:result.passage,lastCorrect:result.lastCorrect,...pilot};
+ exercise:result.completed?null:parseExercise(result.exercise),passage:result.completed?null:result.passage,lastCorrect:result.lastCorrect,lastExplanation:explanation?.[0]?.value??null,...pilot};
 }
 async function prepare(a:Actor,x:Attempt){
  const sql=db();

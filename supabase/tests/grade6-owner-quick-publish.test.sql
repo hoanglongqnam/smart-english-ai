@@ -1,0 +1,15 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select plan(9);
+select is((select enabled from private.grade6_quick_publish_config where singleton),false,'quick publish disabled by default');
+select ok(not has_function_privilege('anon','private.grade6_quick_publish(uuid,uuid,text,text)','EXECUTE'),'anon denied');
+select ok(not has_function_privilege('authenticated','private.grade6_quick_publish(uuid,uuid,text,text)','EXECUTE'),'client denied');
+select ok(not has_function_privilege('service_role','private.grade6_quick_publish(uuid,uuid,text,text)','EXECUTE'),'service role denied');
+select ok(has_function_privilege('smart_english_studio_gateway','private.grade6_quick_publish(uuid,uuid,text,text)','EXECUTE'),'studio gateway allowed');
+select ok(not has_function_privilege('smart_english_learning_gateway','private.grade6_quick_publish(uuid,uuid,text,text)','EXECUTE'),'learning cannot publish');
+select ok(not has_table_privilege('smart_english_studio_gateway','private.grade6_owner_approvals','INSERT'),'no direct approval write');
+select ok(not has_table_privilege('authenticated','private.grade6_owner_approvals','SELECT'),'no explanation leakage');
+select ok(not has_function_privilege('authenticated','private.grade6_last_explanation(uuid,uuid,uuid)','EXECUTE'),'no direct feedback RPC');
+select * from finish();
+rollback;
