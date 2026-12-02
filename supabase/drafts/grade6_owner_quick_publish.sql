@@ -90,8 +90,8 @@ begin
   insert into private.grade6_owner_approvals(source_id,source_digest,revision_id,exercise_id,actor_id,approval_note,explanation_vi) values(d.source_id,d.source_digest,rev,eid,p_actor,btrim(p_note),d.explanation_vi);
   insert into private.exercise_reviews(exercise_id,reviewer_id,decision,note) values(eid,p_actor,'approve','Owner quick approval (not independent): '||btrim(p_note));
  end loop;
- for group_row in select d.source_title,array_agg(a.exercise_id order by d.source_id) as exercise_ids
- from private.grade6_owner_approvals a join private.grade6_intake_drafts d on d.source_id=a.source_id group by d.source_title order by d.source_title loop
+ for group_row in select intake.source_title,array_agg(a.exercise_id order by intake.source_id) as exercise_ids
+ from private.grade6_owner_approvals a join private.grade6_intake_drafts intake on intake.source_id=a.source_id group by intake.source_title order by intake.source_title loop
   insert into private.mission_versions(code,version,title,exercise_ids) values('gs6-u01-'||left(md5(group_row.source_title),24),1,'Lớp 6 · '||group_row.source_title,group_row.exercise_ids);
  end loop;
  if (select count(*) from private.grade6_owner_approvals)<>50 or (select count(*) from private.mission_versions where code like 'gs6-u01-%')<>4 then raise exception 'batch count mismatch' using errcode='55000'; end if;
